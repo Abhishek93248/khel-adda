@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d3b34">
+<title>Racket</title>
+<link rel="stylesheet" href="/play.css">
+</head>
+<body>
+<main id="join" class="screen">
+  <h1>Your phone is the racket</h1>
+  <form id="form">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Player">
+    <button class="primary">Join game</button>
+  </form>
+  <p id="joinMsg" role="status"></p>
+</main>
+
+<main id="grip" class="screen" hidden>
+  <svg viewBox="0 0 220 150" aria-hidden="true"><rect x="40" y="8" width="140" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><path d="M110 84V58m-9 9 9-10 9 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="93" y="90" width="34" height="56" rx="7" fill="currentColor"/></svg>
+  <h1>Point the top of your phone at the big screen</h1>
+  <p>Hold it by the bottom, like a racket handle, with the screen facing up. Use a firm grip and check there is space around you.</p>
+  <button id="aimed" class="primary">I'm pointing at it</button>
+  <button id="useTouch" class="quiet">Swipe the screen instead</button>
+</main>
+
+<main id="racket" class="screen" hidden>
+  <header><b id="who"></b><span id="score"></span></header>
+  <section id="pad">
+    <p id="cue" role="status">Ready</p>
+    <p id="hint"></p>
+  </section>
+  <button id="go" class="primary" hidden>Start match</button>
+  <footer>
+    <button id="recentre" class="quiet">Re-aim</button>
+    <button id="mode" class="quiet">Use swipes</button>
+    <button id="feel" class="quiet">Swing: normal</button>
+  </footer>
+</main>
+<script type="module" src="/play.js"></script>
+</body>
+</html>

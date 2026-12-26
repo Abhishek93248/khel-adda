@@ -1,0 +1,11 @@
+# Render blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: phone-badminton
+    runtime: node
+    plan: free
+    region: singapore        # pick the region nearest your players; it cannot be changed later
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    numInstances: 1          # rooms live in memory, so everyone must reach the same instance

@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Match, solveShot, stepShuttle, COURT } from '../public/sim.js';
+
+export function seeded(seed) {
+  return () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const bots = (a, b) => [a, b].map((n, t) => Array.from({ length: n }, (_, i) => ({ id: `t${t}${i}`, name: `B${t}${i}`, bot: true })));
+function play(m, onEvent = () => {}, limit = 3600) {
+  for (let s = 0; s < limit && m.state !== 'over'; s += 1 / 30) { m.update(1 / 30); for (const e of m.takeEvents()) onEvent(e); }
+  return m;
+}
+
+test('solved shots clear the net and land on target', () => {
+  for (const [from, to, startDeg] of [
+    [{ x: 1, y: 2.5, z: 4 }, { x: -2, z: -4.8 }, -27], [{ x: 0, y: 2.4, z: 6 }, { x: 2, z: -5.8 }, 36],
+    [{ x: 0, y: 0.5, z: 1 }, { x: 0.5, z: -1.3 }, 34], [{ x: 2, y: 1, z: 2.4 }, { x: -1, z: -5.5 }, 54]]) {
+    const s = { ...from, ...solveShot(from, to, { startDeg }) };
+    let net = null;
+    while (s.y > 0) net ??= stepShuttle(s);
+    assert.equal(net, null);
+    assert.ok(Math.hypot(s.x - to.x, s.z - to.z) < 0.35, `landed ${s.x},${s.z} wanted ${to.x},${to.z}`);
+  }
+});
+
+for (const [a, b] of [[1, 1], [2, 1], [1, 2], [2, 2]]) test(`computer match ${a} v ${b} finishes with legal play`, () => {
+  let rallies = 0, hits = 0;
+  const reasons = {}, shots = {};
+  for (let seed = 1; seed <= 6; seed++) {
+    let prev = null;
+    const m = new Match({ teams: bots(a, b), target: 11, rng: seeded(seed) });
+    play(m, e => {
+      if (e.type === 'serve') { prev = null; const p = m.player(e.id); assert.equal(p.team, m.serving); }
+      if (e.type === 'hit') { hits++; shots[e.shot] = (shots[e.shot] ?? 0) + 1; const t = m.player(e.id).team; assert.notEqual(t, prev, 'sides must alternate'); prev = t; }
+      if (e.type === 'point') { rallies++; reasons[e.reason] = (reasons[e.reason] ?? 0) + 1; }
+    });
+    assert.equal(m.state, 'over');
+    const [hi, lo] = [Math.max(...m.score), Math.min(...m.score)];
+    assert.ok(hi >= 11 && (hi - lo >= 2 || hi === m.cap), m.score.join('-'));
+  }
+  console.log(`${a}v${b}`, 'avg rally', (hits / rallies).toFixed(1), JSON.stringify(reasons), JSON.stringify(shots));
+  assert.ok(hits / rallies > 2.5 && hits / rallies < 30);
+});
+
+test('a well-timed human rallies; swinging constantly is worse', () => {
+  const run = (mode, seed) => {
+    const teams = [[{ id: 'h', name: 'H' }], bots(1, 1)[1]];
+    const m = new Match({ teams, target: 11, rng: seeded(seed) });
+    const rng = seeded(seed + 99);
+    let clean = 0, hits = 0, at = null;
+    for (let s = 0; s < 3600 && m.state !== 'over'; s += 1 / 60) {
+      if (m.state === 'serve' && m.server.id === 'h' && m.stateT > 1.2) m.swing('h', { kind: 'under', power: 0.8, aim: 0 });
+      if (mode === 'timed' && m.state === 'rally' && at !== null && m.t >= at) { m.swing('h', { kind: 'over', power: 0.45, aim: rng() - 0.5 }); at = null; }
+      if (mode === 'spam' && m.state === 'rally') m.swing('h', { kind: 'over', power: 0.45, aim: rng() - 0.5 });
+      m.update(1 / 60);
+      for (const e of m.takeEvents()) {
+        if (e.type === 'turn' && e.id === 'h') at = m.plan.at + 0.07 + (rng() - 0.5) * 0.1;
+        if (e.type === 'hit' && e.id === 'h' && !e.shot.includes('serve')) { hits++; clean += e.quality; }
+      }
+    }
+    assert.equal(m.state, 'over');
+    return { q: clean / hits, hits, score: m.score[0] - m.score[1] };
+  };
+  const sum = mode => [1, 2, 3, 4, 5].map(s => run(mode, s)).reduce((a, r) => ({ q: a.q + r.q / 5, score: a.score + r.score }), { q: 0, score: 0 });
+  const timed = sum('timed'), spam = sum('spam');
+  console.log('timed', timed, 'spam', spam);
+  assert.ok(timed.q > 0.8);
+  assert.ok(timed.q > spam.q + 0.2);
+  assert.ok(timed.score > spam.score + 25);
+});
+
+test('doubles service: right court on even scores, only the receiver may return', () => {
+  const m = new Match({ teams: bots(2, 2), target: 21, rng: seeded(5) });
+  let firstReturn = null, serves = 0;
+  play(m, e => {
+    if (e.type === 'serve') {
+      serves++;
+      firstReturn = m.receiver.id;
+      assert.equal(m.court, m.score[m.serving] % 2 === 0 ? 1 : -1);
+      assert.equal(Math.sign(m.server.toX), m.server.side * m.court);
+      assert.equal(Math.sign(m.receiver.toX), -Math.sign(m.server.toX)); // diagonal
+    }
+    if (e.type === 'hit' && !e.shot.includes('serve') && firstReturn) { assert.equal(e.id, firstReturn); firstReturn = null; }
+  });
+  assert.ok(serves > 20);
+});
+
+test('a lone player defends the singles court, a pair the full width', () => {
+  const m = new Match({ teams: bots(2, 1), rng: seeded(1) });
+  const between = (COURT.singleW + COURT.halfW) / 2;
+  assert.equal(m.isIn(between, 5, 0, false), true);
+  assert.equal(m.isIn(between, -5, 1, false), false);
+});
+
+test('internet delay is compensated', () => {
+  const run = (delay, told) => {
+    let q = 0, hits = 0, turns = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = new Match({ teams: [[{ id: 'h', name: 'H' }], bots(1, 1)[1]], rng: seeded(seed) });
+      m.setLag('h', told);
+      let at = null;
+      for (let s = 0; s < 1500 && m.state !== 'over'; s += 1 / 60) {
+        if (m.state === 'serve' && m.server.id === 'h' && m.stateT > 1.2) m.swing('h', { kind: 'under', power: 0.8, aim: 0 });
+        if (at !== null && s >= at) { m.swing('h', { kind: 'over', power: 0.45, aim: 0 }); at = null; }
+        m.update(1 / 60);
+        for (const e of m.takeEvents()) {
+          if (e.type === 'turn' && e.id === 'h') { at = s + e.inSec + 0.09 + delay; turns++; }
+          if (e.type === 'hit' && e.id === 'h' && !e.shot.includes('serve')) { hits++; q += e.quality; }
+        }
+      }
+    }
+    return { quality: q / hits, returned: hits / turns };
+  };
+  const lan = run(0, 0), raw = run(0.12, 0), fixed = run(0.12, 0.12);
+  console.log('no delay', lan, '| 120 ms ignored', raw, '| 120 ms compensated', fixed);
+  assert.ok(fixed.quality > raw.quality + 0.15);
+  assert.ok(fixed.returned > lan.returned - 0.12);
+});

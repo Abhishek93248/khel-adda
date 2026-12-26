@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone Badminton</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<main id="lobby">
+  <section id="joinCard">
+    <img id="qr" alt="QR code to join the game" width="300" height="300">
+    <p class="big">Scan to join</p>
+    <p id="link"></p>
+    <label id="netRow" hidden>Network <select id="net"></select></label>
+    <p class="note" id="note">Same Wi-Fi as this computer. Your phone will warn that the connection isn't private: choose Advanced (or Show Details), then continue.</p>
+  </section>
+  <section id="setup">
+    <h1>Phone Badminton</h1>
+    <div id="teams">
+      <div class="team" style="--c:#ff5d47"><h2>Red side</h2><ul id="team0"></ul></div>
+      <div class="team" style="--c:#3f9bff"><h2>Blue side</h2><ul id="team1"></ul></div>
+    </div>
+    <div id="options">
+      <label>Points <select id="target"><option>5</option><option selected>11</option><option>21</option></select></label>
+      <label>Speed <select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="pro">Pro</option></select></label>
+      <label>View <select id="viewMode"><option value="auto">Auto</option><option value="split">Split screen</option><option value="single">One camera</option></select></label>
+    </div>
+    <div class="row"><button id="start" class="primary" disabled>Start match</button><button id="addBot">Add computer player</button></div>
+    <p id="need" role="status"></p>
+  </section>
+</main>
+
+<div id="hud" hidden>
+  <div id="board">
+    <div class="side" style="--c:#ff5d47"><span id="names0"></span><b id="s0">0</b></div>
+    <div class="side" style="--c:#3f9bff"><b id="s1">0</b><span id="names1"></span></div>
+  </div>
+  <p id="call" role="status"></p>
+  <p id="speed"></p>
+  <div id="tools"><button id="sound">Sound on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
+</div>
+
+<div id="overlay" hidden>
+  <div>
+    <h2 id="ovTitle"></h2>
+    <p id="ovText"></p>
+    <div class="row"><button id="ovMain" class="primary"></button><button id="ovAlt"></button></div>
+  </div>
+</div>
+<p id="offline" hidden>Lost contact with the game server. Reconnecting…</p>
+<script type="module" src="/display.js"></script>
+</body>
+</html>
