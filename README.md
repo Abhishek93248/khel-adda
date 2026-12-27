@@ -1,4 +1,4 @@
-# Phone Sports
+# Khel Adda
 
 Seven 3D sports for 1 to 4 people around one big screen. Everyone scans a QR code and their phone becomes the
 racket, bat or running arm: badminton, table tennis, tennis, beach volleyball, gully cricket, penalties and hurdles.
@@ -25,7 +25,7 @@ Settings: `PORT` (4000), `HTTPS_PORT` (4443), and `PUBLIC_URL` when the game sit
 
 Hosted, phones can join from any network and see no certificate warning. `render.yaml` holds the setup.
 
-1. Put this `badminton` folder in its own GitHub repository (`node_modules` and `.cert` are already ignored).
+1. Put this folder in its own GitHub repository (`node_modules` and `.cert` are already ignored).
 2. In the Render dashboard choose **New > Blueprint**, connect the repository and apply.
    The region is Singapore; change it in `render.yaml` first if your players are elsewhere, as it is fixed afterwards.
 3. Open the `onrender.com` address on the big screen. The QR code uses that address automatically.

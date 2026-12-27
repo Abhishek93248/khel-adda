@@ -54,7 +54,7 @@ async function certificate() {
     if (saved.expires > Date.now() + 864e5 && ips.every(ip => saved.ips.includes(ip))) return saved;
   } catch { /* none yet */ }
   const expires = Date.now() + 365 * 864e5;
-  const pems = await selfsigned.generate([{ name: 'commonName', value: 'Phone Badminton' }], {
+  const pems = await selfsigned.generate([{ name: 'commonName', value: 'Khel Adda' }], {
     keySize: 2048,
     algorithm: 'sha256',
     notBeforeDate: new Date(Date.now() - 864e5),
@@ -289,5 +289,5 @@ for (const { s, port } of servers) {
   });
   await new Promise(done => s.listen(port, done));
 }
-console.log(`\n  Phone Sports\n\n  Big screen:  ${PUBLIC_URL || `http://localhost:${PORT}`}\n  Phones:      scan the QR code on the big screen (${joinBases()[0].base})\n`);
+console.log(`\n  Khel Adda\n\n  Big screen:  ${PUBLIC_URL || `http://localhost:${PORT}`}\n  Phones:      scan the QR code on the big screen (${joinBases()[0].base})\n`);
 process.on('SIGTERM', () => { clearInterval(heartbeat); clearInterval(pollReaper); process.exit(0); });
