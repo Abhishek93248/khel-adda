@@ -1,5 +1,5 @@
 import { GAMES, LINES } from '/games.js';
-import { Stage, colorOf, TEAM_COLORS } from '/scene.js';
+import { Stage, colorOf, cells, TEAM_COLORS } from '/scene.js';
 import { unlockAudio, setMuted, sound, soundReady, music, motor } from '/audio.js';
 import { LESSONS, Trial, aimFrom } from '/learn.js';
 import { gesture } from '/gesture.js';
@@ -10,7 +10,7 @@ const stage = new Stage($('view'));
 const SIDES = ['Red', 'Blue'];
 const SOLO_INK = ['#b3301f', '#1f65b8', '#95600a', '#1f7350']; // phone backgrounds, dark enough for white text
 const BOTS = [['Sharma Ji', 2], ['Pinky', 1], ['Bittu', 3], ['Chotu', 5]];
-let ws, room = null, players = [], match = null, demo = null, paused = null, muted = false, voice = true, tune = true, botCount = 0, lesson = null;
+let ws, room = null, players = [], match = null, demo = null, paused = null, muted = false, voice = true, tune = true, botCount = 0, lesson = null, tryout = null;
 let game = GAMES.find(g => g.id === localStorage.getItem('game')) ?? GAMES[0];
 // players: { id, name, bot, online, team, look, wins }  (two per side at most)
 
@@ -97,7 +97,7 @@ function resume() {
 function refresh() {
   $('teams').classList.toggle('solo', !game.teams);
   for (const b of $('games').children) b.setAttribute('aria-pressed', b.dataset.id === game.id);
-  $('viewRow').hidden = !game.rally && game.id !== 'rickshaw';
+  $('viewRow').hidden = !game.rally;
   const card = p => {
     const li = document.createElement('li'); li.className = p.online ? '' : 'off';
     const who = document.createElement('div'); who.className = 'who';
@@ -151,17 +151,17 @@ function sendStates() {
     const task = !live || !q ? null : game.rally ? (serving ? { title: 'Your serve', hint: game.id === 'volleyball' || game.id === 'tennis' ? 'Swing to serve. Left or right aims it.' : 'Swing up to serve. Harder goes longer.', act: true } : { title: 'Ready', hint: HINTS[game.id] }) : match.task(p.id);
     const score = match && q ? (game.teams ? `${match.score[q.team]} – ${match.score[1 - q.team]}` : String(match.board()[q.index].score)) : '';
     tell(p.id, {
-      t: 'state', name: p.name, learn: lesson && trialOf(p) ? { n: lesson.i + 1, of: lesson.steps.length, title: lesson.step.title, text: lesson.step.text, move: lesson.step.move, meter: lesson.step.meter ?? 0, done: trialOf(p).done } : null, screen: lesson ? (trialOf(p) ? 'learn' : 'lobby') : over && q ? 'over' : live ? (q ? (paused ? 'paused' : 'play') : 'wait') : 'lobby',
+      t: 'state', name: p.name, learn: lesson && trialOf(p) ? { n: lesson.i + 1, of: lesson.steps.length, title: lesson.step.title, text: lesson.step.text, need: lesson.step.need ?? 1, move: lesson.step.move, meter: lesson.step.meter ?? 0, done: trialOf(p).done } : null, screen: lesson ? (trialOf(p) ? 'learn' : 'lobby') : over && q ? 'over' : live ? (q ? (paused ? 'paused' : 'play') : 'wait') : 'lobby',
       color: game.teams ? ['#b93a28', '#1f65b8'][q ? q.team : p.team] : SOLO_INK[q ? q.index : players.indexOf(p)],
-      score, input: game.input, task, won: over && q ? (game.teams ? match.winner === q.team : match.winners.includes(q)) : false,
+      score, task, practice: !!tryout, won: over && q ? (game.teams ? match.winner === q.team : match.winners.includes(q)) : false,
       canStart: !live && !lesson && canStart(), need: canStart() ? '' : $('need').textContent,
       games: live || lesson ? null : GAMES.map(g => [g.id, g.name]), game: game.id,
     });
   }
 }
 const HINTS = {
-  badminton: 'Down = smash or clear. Up = lift or net shot. Sideways = drive. Left or right aims.', table: 'Sideways = drive. Down = smash or chop. Up = topspin loop.',
-  tennis: 'Sideways = groundstroke. Up = topspin lob. Down = slice or smash.', volleyball: 'Up = dig or set. Down hard = spike.',
+  badminton: 'Down = smash or clear. Up = lift or net shot. Sideways = drive. Left or right aims.', table: 'High ball? Swing down hard to smash. Sideways = drive. Up = topspin.',
+  tennis: 'Sideways = groundstroke. Up = topspin lob. Down = slice or smash.', volleyball: 'First swing passes it up. Then swing down hard to spike.',
 };
 function fromPhone(id, m) {
   const p = players.find(p => p.id === id); if (!p) return;
@@ -170,12 +170,11 @@ function fromPhone(id, m) {
     p.lag = Math.min(...p.trips) / 2000;
     match?.setLag(id, p.lag);
   } else if (m.t === 'ready') { p.ready = true; p.touch = !!m.touch; refresh(); }
-  else if (m.t === 'skip') { if (lesson?.trials.has(id)) { lesson.trials.delete(id); learned(p); judge(); sendStates(); } }
+  else if (m.t === 'skip') { if (tryout) endTryout(); else if (lesson?.trials.has(id)) { lesson.trials.delete(id); learned(p); judge(); sendStates(); } }
   else if (lesson && m.t === 'pose') { if (fine(m)) trial(p, { t: 'aim', ...aimFrom(m.s, m.n) }); }
-  else if (lesson && ['swing', 'run', 'jump', 'hold', 'aim'].includes(m.t)) trial(p, m);
+  else if (lesson && ['swing', 'tap', 'hold', 'aim'].includes(m.t)) trial(p, m);
   else if (m.t === 'swing') { if (match && !paused && inMatch(id) && !inMatch(id).bot) match.swing(id, m); }
-  else if (m.t === 'run') { if (match && !paused) match.run?.(id, m.e); }
-  else if (m.t === 'jump') { if (match && !paused) match.jump?.(id); }
+  else if (m.t === 'tap') { if (match && !paused && inMatch(id) && !inMatch(id).bot) match.tap?.(id); }
   else if (m.t === 'hold') { if (match && !paused) match.hold?.(id, !!m.on); }
   else if (m.t === 'aim') { if (match && !paused) match.aim?.(id, +m.x || 0, +m.y || 0, 0, false); }
   else if (m.t === 'look') { if (!match || match.state === 'over') changeLook(p); }
@@ -191,36 +190,50 @@ let taught = {}; try { taught = JSON.parse(localStorage.getItem('taught')) || {}
 const learned = p => { taught[game.id] = [...new Set([...(taught[game.id] ?? []), p.id])].slice(-40); try { localStorage.setItem('taught', JSON.stringify(taught)); } catch { /* fine */ } };
 const trialOf = p => lesson?.trials.get(p.id);
 /** Start pressed: anyone who has not played this game yet gets the tutorial first. */
-function open() { const fresh = players.filter(p => !p.bot && p.online && !(taught[game.id] ?? []).includes(p.id)); fresh.length ? teach(begin) : begin(); }
+function open() { const fresh = players.filter(p => !p.bot && p.online && !(taught[game.id] ?? []).includes(p.id)); fresh.length ? teach(practice) : begin(); }
 function teach(then = null) {
   if (match || lesson) return; clearTimeout(demoTimer); startDemo();
-  lesson = { steps: LESSONS[game.id], i: -1, then, trials: new Map(players.filter(p => !p.bot && p.online).map(p => [p.id, null])), beat: 1.9, clock: 0 };
+  lesson = { steps: LESSONS[game.id].steps, i: -1, then, trials: new Map(players.filter(p => !p.bot && p.online).map(p => [p.id, null])), beat: 1.9, clock: 0 };
   $('lobby').hidden = true; $('teach').hidden = false; nextStep();
 }
 function nextStep() {
   clearTimeout(lesson.timer); if (++lesson.i >= lesson.steps.length) return endLesson();
   const s = lesson.step = lesson.steps[lesson.i]; lesson.timer = null; lesson.clock = 0; for (const id of lesson.trials.keys()) lesson.trials.set(id, new Trial(s));
-  $('teachStep').textContent = `${game.name}, ${lesson.i + 1} of ${lesson.steps.length}`; $('teachTitle').textContent = s.title; $('teachText').textContent = s.text; gesture($('teachMove'), s.move);
-  $('teachNext').textContent = lesson.i === lesson.steps.length - 1 ? (lesson.then ? 'Start the game' : 'Done') : 'Next';
+  $('teachStep').textContent = `${game.name}, ${lesson.i + 1} of ${lesson.steps.length}`; $('teachGoal').textContent = LESSONS[game.id].goal; $('teachTitle').textContent = s.title; $('teachText').textContent = s.text; speak(`${s.title}. ${s.text}`, true); gesture($('teachMove'), s.move);
+  $('teachNext').textContent = lesson.i === lesson.steps.length - 1 ? 'Practice game' : 'Next';
   const first = players.find(p => lesson.trials.has(p.id)); stage.coach(demo[s.who]?.id ?? first?.id, { every: 1.9, ...s.show }); sound('click'); lessonPlayers(); sendStates();
 }
 function lessonPlayers() {
-  $('teachWho').replaceChildren(...players.filter(p => trialOf(p)).map(p => { const t = trialOf(p), li = document.createElement('li'), n = document.createElement('span'), m = document.createElement('div'), e = document.createElement('em'), i = document.createElement('i'); li.className = t.done ? 'done' : ''; n.textContent = p.name; e.textContent = t.done ? 'Got it' : 'Try it'; m.className = 'meter'; i.style.width = `${t.level * 100}%`; m.append(i); if (t.step.meter) { i.className = t.level >= t.step.meter ? 'hot' : ''; const b = document.createElement('b'); b.style.left = `${t.step.meter * 100}%`; m.append(b); } li.append(n, m, e); return li; }));
+  $('teachWho').replaceChildren(...players.filter(p => trialOf(p)).map(p => { const t = trialOf(p), li = document.createElement('li'), n = document.createElement('span'), m = document.createElement('div'), e = document.createElement('em'), i = document.createElement('i'); li.className = t.done ? 'done' : ''; n.textContent = p.name; e.textContent = t.done ? 'Got it' : (t.step.need ?? 1) > 1 ? `${t.count} of ${t.step.need}` : 'Try it'; m.className = 'meter'; i.style.width = `${t.level * 100}%`; m.append(i); if (t.step.meter) { i.className = t.level >= t.step.meter ? 'hot' : ''; const b = document.createElement('b'); b.style.left = `${t.step.meter * 100}%`; m.append(b); } li.append(n, m, e); return li; }));
 }
 function trial(p, m) {
   const t = trialOf(p); if (!t) return; const was = t.done, level = t.level, w = lesson.beat, late = lesson.clock % w, off = Math.min(Math.abs(late - 0.1 - (p.lag ?? 0) - (m.ago ?? 0) / 1000), Math.abs(late - w - 0.1 - (p.lag ?? 0)));
-  t.input(m, off); if (m.t === 'swing') sound('swish'); if (t.level !== level || t.done !== was) lessonPlayers();
+  t.input(m, off); if (m.t === 'swing') sound('swish'); if (t.level !== level || t.done !== was || t.step.need) lessonPlayers();
   if (t.done && !was) { sound('good'); tell(p.id, { t: 'cue', k: 'say', title: 'Shabash!', good: true, ms: 1100 }); sendStates(); judge(); }
   else if (!t.done && m.t === 'swing' && t.step.test.beat) tell(p.id, { t: 'cue', k: 'say', title: late < w / 2 && late > 0.1 ? 'A bit late' : 'Too early', ms: 700 });
 }
 function judge() { if (!lesson) return; if (!lesson.trials.size) return endLesson(); if ([...lesson.trials.values()].every(t => t.done)) { clearTimeout(lesson.timer); lesson.timer = setTimeout(nextStep, 1300); } lessonPlayers(); }
-function endLesson() {
-  const { then, trials, timer } = lesson; clearTimeout(timer); for (const p of players) if (trials.has(p.id)) learned(p);
+function endLesson(cancel) {
+  const { trials, timer } = lesson, then = lesson.then === practice && cancel === true ? begin : lesson.then; clearTimeout(timer); window.speechSynthesis?.cancel(); for (const p of players) if (trials.has(p.id)) learned(p);
   lesson = null; stage.coach(null); $('teach').hidden = true;
-  if (then && canStart()) return then(); $('lobby').hidden = false; refresh(); startDemo();
+  if ((then || cancel !== true) && canStart()) return (then ?? practice)(); $('lobby').hidden = false; refresh(); startDemo();
 }
 /** The practice ring: phones are told about each beat a little ahead, like in a match. */
 function lessonTick(dt) { const w = lesson.beat, was = Math.floor(lesson.clock / w); lesson.clock += dt; if (lesson.step.test.beat && (Math.floor(lesson.clock / w) !== was || lesson.clock === dt)) { sound('tick'); for (const [id, t] of lesson.trials) if (!t.done) tell(id, { t: 'cue', k: 'turn', text: 'Now!', inSec: w - (lesson.clock % w) - (players.find(p => p.id === id)?.lag ?? 0) }); } }
+
+/* ---------- practice: the real game, nothing counts, until everyone has done the basics ---------- */
+function practice() {
+  const goals = LESSONS[game.id].play, people = players.filter(p => !p.bot && p.online); tryout = { goals, count: new Map(people.map(p => [p.id, goals.map(() => 0)])) }; begin(); if (!match) { tryout = null; return; }
+  $('tryout').hidden = false; $('hud').classList.add('trying'); showTryout();
+}
+function showTryout() {
+  $('tryList').replaceChildren(...[...tryout.count].map(([id, c]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = players.find(p => p.id === id)?.name ?? ''; li.append(b, ...tryout.goals.map(([, n, words], i) => { const s = document.createElement('span'); s.className = c[i] >= n ? 'done' : ''; s.textContent = `${c[i] >= n ? '✓' : '○'} ${words}${n > 1 ? ` (${Math.min(c[i], n)}/${n})` : ''}`; return s; })); return li; }));
+}
+function tally(e) {
+  const c = tryout.count.get(e.id); if (!c || (e.type === 'hit' && e.shot.includes('serve'))) return; let news = false; tryout.goals.forEach(([type, n], i) => { if (e.type === type && c[i] < n) { c[i]++; news = true; if (c[i] === n) { sound('good'); tell(e.id, { t: 'cue', k: 'say', title: 'Shabash!', good: true, ms: 900 }); } } }); if (!news) return; showTryout();
+  if ([...tryout.count.values()].every(c => c.every((v, i) => v >= tryout.goals[i][1]))) { tryout.done = true; call('You are ready!', 1800, '#f6d743'); setTimeout(() => { if (tryout?.done) endTryout(); }, 2000); }
+}
+function endTryout() { if (!tryout) return; tryout = null; $('tryout').hidden = true; $('hud').classList.remove('trying'); match = null; if (canStart()) begin(); else toLobby(); }
 
 /* ---------- match ---------- */
 function newBot(t) {
@@ -231,19 +244,19 @@ function begin() {
   if (!canStart()) return;
   if (game.teams) { for (const t of [0, 1]) if (!team(t).length) { if (players.length < 4) newBot(t); else team(1 - t)[1].team = t; } } else if (players.length < 2) newBot(1);
   demo = null; clearTimeout(demoTimer); stage.demo = false; stage.coach(null);
-  match = game.make({ teams: [team(0), team(1)], players, length: $('target').value, level: $('level').value });
+  match = game.make({ teams: [team(0), team(1)], players, length: $('target').value, level: tryout ? 'easy' : $('level').value });
   for (const p of players) if (!p.bot) match.setLag(p.id, p.lag);
   paused = null;
   const view = $('viewMode').value, people = t => team(t).some(p => !p.bot);
   stage.split = !!game.rally && (view === 'split' || (view === 'auto' && people(0) && people(1)));
   stage.home = game.rally && !people(0) && people(1) ? 1 : 0;
   stage.setGame(match, game.id); motor(null); music(null);
-  const drivers = players.filter(p => !p.bot); if (game.id === 'rickshaw' && drivers.length < 3 && view !== 'single') { stage.viewers = drivers.map(p => match.player(p.id)); stage.split = drivers.length === 2; if (!drivers.length) stage.viewers = null; }
+  const seats = players.filter(p => !p.bot).map(p => match.player(p.id)); if (['rickshaw', 'archery'].includes(game.id) && seats.length) { stage.viewers = seats; stage.split = seats.length > 1; } // everyone gets their own view
   stage.fresh();
-  $('bars').hidden = game.id !== 'boxing'; $('power').hidden = true;
+  $('power').hidden = true; layPanels(seats);
   $('hud').classList.toggle('split', stage.split); $('board').classList.toggle('many', !game.teams);
   $('lobby').hidden = $('overlay').hidden = true; $('hud').hidden = false; $('speed').textContent = ''; $('call').classList.remove('on'); $('meme').classList.remove('on');
-  sound(['boxing', 'bowling'].includes(game.id) ? 'dhol' : 'whistle');
+  sound(game.rally || game.id === 'penalty' ? 'whistle' : 'dhol');
   board(); refresh();
 }
 function again() {
@@ -256,7 +269,7 @@ function again() {
   if (!match || match.state === 'over') toLobby();
 }
 function toLobby() {
-  match = null; paused = null; stage.split = false;
+  match = null; paused = null; stage.split = false; tryout = null; $('tryout').hidden = true; $('hud').classList.remove('trying'); $('panels').replaceChildren(); panels = [];
   players = players.filter(p => p.bot || p.online);
   $('overlay').hidden = $('hud').hidden = true; $('lobby').hidden = false;
   motor(null); if (tune) music('lobby'); refresh(); startDemo();
@@ -280,22 +293,26 @@ let callTimer, memeTimer;
 function call(text, ms = 1500, color = '') { $('call').textContent = text; $('call').style.color = color ? `color-mix(in srgb, ${color} 62%, white)` : ''; $('call').classList.add('on'); clearTimeout(callTimer); callTimer = setTimeout(() => $('call').classList.remove('on'), ms); }
 /* Desi commentary: a caption, spoken when the computer has an Indian voice installed. */
 const said = {};
-function meme(key, ms = 2300) {
-  const list = LINES[key]; if (!list) return;
-  said[key] = said[key] === undefined ? Math.floor(Math.random() * list.length) : (said[key] + 1) % list.length;
-  const text = list[said[key]]; $('meme').textContent = text; $('meme').classList.remove('on'); void $('meme').offsetWidth; $('meme').classList.add('on');
-  clearTimeout(memeTimer); memeTimer = setTimeout(() => $('meme').classList.remove('on'), ms);
-  if (!voice || muted || !window.speechSynthesis || speechSynthesis.speaking) return;
+/** key: which moment. who: the names to put in the line. */
+function meme(key, who = {}, ms = 2300) {
+  const [face, noise, ...list] = LINES[key] ?? []; if (!list.length) return;
+  said[key] = said[key] === undefined ? Math.floor(Math.random() * list.length) : (said[key] + 1 + (list.length > 3 ? Math.floor(Math.random() * 2) : 0)) % list.length;
+  const text = list[said[key]].replaceAll('{n}', who.n ?? 'Bhai').replaceAll('{m}', who.m ?? 'Bhai'), el = $('meme'); el.firstElementChild.textContent = face; el.lastElementChild.textContent = text;
+  el.className = ''; void el.offsetWidth; el.className = `on tilt${Math.floor(Math.random() * 3)}`; if (noise) sound(noise); clearTimeout(memeTimer); memeTimer = setTimeout(() => el.classList.remove('on'), ms); speak(text);
+}
+function speak(text, first = false) {
+  if (!voice || muted || !window.speechSynthesis || (speechSynthesis.speaking && !first)) return; if (first) speechSynthesis.cancel();
   const v = speechSynthesis.getVoices().filter(v => /^(hi|en)[-_]IN/i.test(v.lang)).sort((a, b) => b.lang.startsWith('en') - a.lang.startsWith('en'))[0];
   if (v) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.pitch = 1.1; speechSynthesis.speak(u); }
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const REASON = { winner: 'Winner!', ace: 'Ace!', out: 'Out', net: 'Into the net', dropped: 'Nobody took it' };
-const BALL = { six: 'SIX!', four: 'FOUR!', bowled: 'Bowled!', caught: 'Caught!', dot: 'No run' }, KICK = { goal: 'GOAL!', save: 'Saved!', wide: 'Off target', post: 'Off the post!', wall: 'Into the wall!' };
-const PINS = { strike: 'STRIKE!', spare: 'Spare!', none: 'Gutter…' };
+const KICK = { goal: 'GOAL!', save: 'Saved!', wide: 'Off target', post: 'Off the post!', wall: 'Into the wall!' };
+const PINS = { strike: 'STRIKE!', spare: 'Spare!', none: 'Nothing…', split: 'Split!' };
+const GIFT = { rocket: 'Rocket', ghost: 'Bhoot ball', magnet: 'Magnet', chappal: 'Flying chappal' }, GRAB = { bigpillow: 'Big pillow!', chappal: 'Chappal! Swing to throw', chai: 'Chai: healed and fast', kela: 'Kela!' };
 
 function onEvent(e) {
-  stage.event(e);
+  stage.event(e); if (tryout) tally(e);
   const person = id => { const p = inMatch(id); return p && !p.bot; }, note = (id, m) => { if (person(id)) tell(id, { t: 'cue', ...m }); };
   const lag = id => players.find(p => p.id === id)?.lag ?? 0, name = id => inMatch(id)?.name, tint = id => colorOf(inMatch(id), !game.teams);
   switch (e.type) {
@@ -304,9 +321,9 @@ function onEvent(e) {
     case 'ready': board(); sendStates(); break;
     case 'swing': sound('swish'); break;
     case 'jump': sound('leap'); break;
-    case 'turn': note(e.id, { k: 'turn', inSec: e.inSec - lag(e.id), text: game.id === 'penalty' ? 'Dive!' : game.id === 'tug' ? 'Pull!' : e.attack ? 'Jump and spike!' : e.incoming ? 'Defend!' : e.id === match.bowler?.id ? 'Bowl!' : e.chance && e.high ? 'Smash!' : 'Swing!', chance: !!e.chance }); break;
+    case 'turn': note(e.id, { k: 'turn', inSec: e.inSec - lag(e.id), text: game.id === 'penalty' ? 'Dive!' : e.attack ? 'Spike!' : e.incoming ? 'Defend!' : e.chance && e.high ? 'Smash!' : 'Swing!', chance: !!e.chance }); break;
     case 'hit': {
-      sound(e.big && game.rally ? 'smash' : game.id === 'badminton' ? 'hit' : { table: 'tick', tennis: 'thock', volleyball: 'thud', cricket: 'bat', penalty: 'thud' }[game.id]);
+      sound(e.big && game.rally ? 'smash' : game.id === 'badminton' ? 'hit' : { table: 'tick', tennis: 'thock', volleyball: 'thud', penalty: 'thud' }[game.id]);
       $('speed').textContent = `${cap(e.shot)}, ${e.kmh} km/h`;
       if (e.why && person(e.id)) $('speed').textContent += `, ${e.why}`;
       if (e.big && game.rally) call(`${cap(e.shot)}!`, 650, tint(e.id));
@@ -320,42 +337,75 @@ function onEvent(e) {
     case 'point': {
       board(); sound('cheer'); sendStates();
       call(`${REASON[e.reason]}\u2002Point ${SIDES[e.team]}`, 1900, TEAM_COLORS[e.team]);
-      const lead = Math.max(...e.score); if (!e.over) meme(lead === match.target - 1 && Math.random() < 0.5 ? 'last' : e.score[e.team] === 7 ? 'seven' : e.rally >= 12 ? 'long' : e.reason === 'winner' && /smash|spike|kill/.test(e.shot) ? 'smash' : e.reason);
+      const lead = Math.max(...e.score); const star = match.teams[e.team][0].name, other = match.teams[1 - e.team][0].name; if (!e.over) meme(lead === match.target - 1 && Math.random() < 0.5 ? 'last' : e.score[e.team] === 7 ? 'seven' : e.rally >= 12 ? 'long' : e.reason === 'winner' && /smash|spike|kill/.test(e.shot) ? 'smash' : e.reason, ['out', 'net', 'dropped'].includes(e.reason) ? { n: other, m: star } : { n: star, m: other });
       for (const p of match.players) note(p.id, { k: 'say', title: p.team === e.team ? 'Point!' : 'Point lost', good: p.team === e.team }); break; }
-    case 'delivery': $('speed').textContent = `${cap(e.ball)}, ${e.kmh} km/h`; sound('swish'); sendStates(); break;
-    case 'stumps': sound('bat'); break;
-    case 'ball': {
-      const good = e.runs > 0; board(); sound(e.runs >= 4 || e.out ? 'cheer' : 'land'); sendStates();
-      call(BALL[e.key] ?? `${e.runs} ${e.runs === 1 ? 'run' : 'runs'}`, 1700, e.out ? '#ff8a78' : good ? '#f6d743' : ''); meme(e.key);
-      note(e.id, { k: 'say', title: BALL[e.key] ?? `${e.runs} ${e.runs === 1 ? 'run' : 'runs'}`, good: !e.out }); if (e.out) note(e.bowler, { k: 'say', title: 'Wicket!', good: true }); break; }
-    case 'kick': board(); sound('cheer'); sendStates(); call(KICK[e.key], 1700, e.key === 'goal' ? '#f6d743' : ''); meme(e.key);
+    case 'kick': board(); sound('cheer'); sendStates(); call(KICK[e.key], 1700, e.key === 'goal' ? '#f6d743' : ''); meme(e.key, { n: name(e.id), m: name(e.keeper) });
       note(e.id, { k: 'say', title: KICK[e.key], good: e.key === 'goal' }); note(e.keeper, { k: 'say', title: e.key === 'save' ? 'You saved it!' : KICK[e.key], good: e.key !== 'goal' }); break;
-    case 'gun': sound(game.id === 'rickshaw' ? 'horn' : 'gun'); call(game.id === 'rickshaw' ? 'Chalo!' : 'Bhaago!', 1100, '#f6d743'); sendStates(); for (const p of match.players) note(p.id, game.id === 'rickshaw' ? { k: 'say', title: 'Drive!', hint: 'Tilt to steer. Tap for chai.', good: true } : { k: 'say', title: 'Run!', hint: 'Pump your arm. Tap to jump.', good: true }); break;
-    case 'crash': if (e.what) { sound(e.what === 'cow' ? 'moo' : 'clang'); note(e.id, { k: 'say', title: { cow: 'Cow!', cart: 'Mangoes!', cone: 'Cone!', pothole: 'Pothole!' }[e.what], good: false, ms: 700 }); if (person(e.id)) meme(e.what, 1700); break; }
-      sound('net'); note(e.id, { k: 'say', title: 'Clipped it', hint: 'Jump a bit earlier or later.', good: false, ms: 700 }); if (person(e.id)) meme('crash', 1400); break;
-    case 'finish': board(); sendStates(); if (e.place === 1) { sound('cheer'); call(`${name(e.id)} wins, ${e.time.toFixed(2)} s`, 3000, tint(e.id)); meme('finish'); } break;
-    case 'runup': sendStates(); break;
-    case 'bell': sound('bell'); call(game.id === 'tug' ? 'Kheencho!' : 'Fight!', 900, '#f6d743'); sendStates(); break;
-    case 'punch': { sound(e.blocked ? 'block' : e.big ? 'big' : 'punch'); $('speed').textContent = `${cap(e.shot)}${e.blocked ? ', blocked' : `, ${e.hurt} damage`}`; note(e.id, { k: 'hit', shot: cap(e.shot), quality: e.blocked ? 0.3 : 1, word: e.blocked ? 'Blocked' : e.big ? 'Dhishoom!' : 'Hit!' }); note(e.to, { k: 'say', title: e.blocked ? 'Good block' : 'Ouch!', good: e.blocked, ms: 450 }); if (e.big && Math.random() < 0.3) meme('big', 1300); break; }
-    case 'dodge': sound('squeak'); note(e.id, { k: 'say', title: 'Dodged!', good: true, ms: 600 }); break;
-    case 'round': board(); sound('bell'); sound('cheer'); sendStates(); call(e.how === 'ko' ? 'Knockout!' : e.how === 'draw' ? 'Drawn round' : `${name(e.id)} on points`, 2200, e.id ? tint(e.id) : ''); if (e.how !== 'draw') meme(e.how, 2800); if (e.id) { note(e.id, { k: 'say', title: 'You won the round!', good: true }); note(e.loser, { k: 'say', title: 'Down you go', good: false }); } break;
+    case 'bell': board(); sound('bell'); call({ brawl: 'Fight!', kites: 'Udaao!', golf: 'Go!', archery: 'Shoot!' }[game.id], 900, '#f6d743'); sendStates(); break;
+    case 'beat': sound('tick'); if (e.n <= 5) call(String(e.n), 700, '#f6d743'); break;
+    case 'dash': sound('leap'); break;
+    case 'throw': sound('swish'); sendStates(); break;
+    // bowling
+    case 'pick': sound('click'); $('speed').textContent = `${e.text}: ${e.note}`; note(e.id, { k: 'say', title: e.text, hint: e.note, good: true, ms: 1300 }); board(); sendStates(); break;
     case 'roll': sound('roll'); $('speed').textContent = `${e.kmh} km/h`; sendStates(); break;
+    case 'impact': sound(e.bomb ? 'bomb' : 'crack'); if (e.bomb) meme('bomb', { n: name(e.id) }, 1500); note(e.id, { k: 'hit', shot: '', quality: 1, word: 'Crack!' }); break;
     case 'knock': sound('pin'); break;
-    case 'gutter': sound('land'); meme('gutter', 1900); break;
-    case 'pins': board(); sound(e.n > 6 || e.key === 'spare' ? 'cheer' : 'ooh'); call(PINS[e.key] ?? `${e.n} ${e.n === 1 ? 'pin' : 'pins'}`, 1600, e.key === 'strike' ? '#f6d743' : ''); if (e.key === 'strike' || e.key === 'spare' || (e.key === 'none' && Math.random() < 0.5)) meme(e.key); note(e.id, { k: 'say', title: PINS[e.key] ?? `${e.n} down`, good: e.n > 6 || e.key === 'spare' }); break;
+    case 'gutter': sound('land'); meme('gutter', { n: name(e.id) }, 1900); break;
+    case 'pins': board(); sound(e.n > 6 || e.key === 'spare' ? 'cheer' : 'ooh'); call(PINS[e.key] ?? `${e.n} ${e.n === 1 ? 'pin' : 'pins'}`, 1600, e.key === 'strike' ? '#f6d743' : ''); if (['strike', 'spare', 'split'].includes(e.key) || (e.key === 'none' && Math.random() < 0.6)) meme(e.key, { n: name(e.id) }); note(e.id, { k: 'say', title: PINS[e.key] ?? `${e.n} down`, good: e.n > 6 || e.key === 'spare' }); break;
+    // race
+    case 'gun': sound('horn'); call('Chalo!', 1100, '#f6d743'); sendStates(); for (const p of match.players) note(p.id, { k: 'say', title: 'Drive!', hint: 'Tilt to steer. Tap for nitro.', good: true }); break;
+    case 'places': board(); break;
+    case 'lap': board(); note(e.id, { k: 'say', title: e.last ? 'Last lap!' : `Lap ${e.n}`, good: true, ms: 900 }); break;
+    case 'boost': sound('boost'); note(e.id, { k: 'say', title: 'Nitro!', good: true, ms: 700 }); break;
+    case 'chai': sound('sip'); note(e.id, { k: 'say', title: 'Chai!', hint: 'More nitro.', good: true, ms: 600 }); break;
+    case 'item': sound('good'); sendStates(); note(e.id, { k: 'say', title: 'Chappal!', hint: 'Swing down to throw it.', good: true, ms: 1200 }); break;
+    case 'drift': if (person(e.id)) { sound('skid'); if (Math.random() < 0.12) meme('drift', { n: name(e.id) }, 1500); } break;
+    case 'hop': case 'thump': if (person(e.id)) sound(e.type === 'hop' ? 'leap' : 'thud'); break;
     case 'horn': sound('horn'); break;
-    case 'chai': sound('sip'); note(e.id, { k: 'say', title: 'Chai!', hint: 'Tap for a boost.', good: true, ms: 800 }); break;
-    case 'boost': sound('boost'); note(e.id, { k: 'say', title: 'Zoom!', good: true, ms: 700 }); break;
-    case 'beat': sound('dhol'); break;
-    case 'pull': if (e.quality > 0.05) sound('heave'); note(e.id, { k: 'hit', shot: '', quality: e.quality, word: e.quality > 0.8 ? 'Haisha!' : e.quality > 0.05 ? 'Pull!' : 'Off the beat' }); break;
-    case 'tug': board(); sound('cheer'); sendStates(); call(`${SIDES[e.team]} side pulls it over!`, 2200, TEAM_COLORS[e.team]); meme('tug', 2600); for (const p of match.players) note(p.id, { k: 'say', title: p.team === e.team ? 'We did it!' : 'Pulled over', good: p.team === e.team }); break;
+    case 'crash': if (!person(e.id)) break; sound(e.what === 'cow' ? 'moo' : 'clang'); note(e.id, { k: 'say', title: { cow: 'Cow!', cart: 'Mangoes!', cone: 'Cone!', pothole: 'Pothole!', wall: 'Wall!' }[e.what], good: false, ms: 700 }); if (Math.random() < (e.what === 'wall' ? 0.3 : 0.8)) meme(e.what === 'wall' ? 'wallhit' : e.what, { n: name(e.id) }, 1700); break;
+    case 'bash': sound('big'); sendStates(); note(e.id, { k: 'hit', shot: name(e.to), quality: 1, word: 'Dhakka!' }); note(e.to, { k: 'say', title: e.how === 'chappal' ? 'Chappal hit you!' : 'Shoved!', good: false, ms: 800 }); if (person(e.id) || person(e.to)) meme(e.how, { n: name(e.id), m: name(e.to) }, 1700); break;
+    case 'finish': board(); sendStates(); note(e.id, { k: 'say', title: ['1st!', '2nd', '3rd', '4th'][e.place - 1], good: e.place === 1 }); if (e.place === 1) { sound('cheer'); call(`${name(e.id)} wins, ${e.time.toFixed(1)} s`, 3000, tint(e.id)); meme('finish', { n: name(e.id) }); } break;
+    // archery
+    case 'draw': if (person(e.id)) sound('creak'); sendStates(); break;
+    case 'loose': sound('twang'); sendStates(); break;
+    case 'arrow': { board(); const good = e.n > 5; if (person(e.id) || e.n === 10) sound(e.kind === 'matka' ? 'smashpot' : e.kind === 'balloon' ? 'pop' : e.n ? 'thock' : 'land'); note(e.id, { k: 'say', title: e.n > 0 ? `${e.n}${e.n === 10 ? '!' : ''}` : e.n < 0 ? '−5' : 'Missed', hint: e.n === 0 ? 'Check the wind and the distance.' : '', good, ms: 1000 }); pop(e.id, e.n > 0 ? `+${e.n}` : e.n < 0 ? '−5' : 'Miss'); if (person(e.id) || Math.random() < 0.25) { if (e.n === 10) meme(e.kind === 'matka' ? 'pot' : 'bull', { n: name(e.id) }, 1700); else if (e.n < 0) meme('oops', { n: name(e.id) }, 1700); else if (e.n === 0 && Math.random() < 0.6) meme('missed', { n: name(e.id) }, 1700); } break; }
+    case 'end': board(); sendStates(); break;
+    // golf
+    case 'putt': sound('putt'); board(); sendStates(); break;
+    case 'wall': if (e.hard > 2.5) sound('tick'); break;
+    case 'clack': sound('tick'); if (person(e.to) && e.hard > 3) meme('clack', { n: name(e.id), m: name(e.to) }, 1700); break;
+    case 'boing': sound('boing'); break;
+    case 'pipe': sound('pipe'); break;
+    case 'bonk': sound(e.kind === 'cow' ? 'moo' : e.kind === 'auto' ? 'horn' : 'thud'); if (e.kind === 'cow' && Math.random() < 0.5) meme('bonk', { n: name(e.id) }, 1600); break;
+    case 'splash': sound('splash'); note(e.id, { k: 'say', title: 'Splash!', hint: 'One extra shot.', good: false, ms: 1100 }); if (person(e.id) || Math.random() < 0.4) meme('splash', { n: name(e.id) }, 1800); break;
+    case 'gift': sound('good'); sendStates(); note(e.id, { k: 'say', title: GIFT[e.g], hint: 'Tap to use it.', good: true, ms: 1300 }); break;
+    case 'power': sound('boost'); sendStates(); note(e.id, { k: 'say', title: `${GIFT[e.g]} is on`, hint: 'Now putt.', good: true, ms: 1000 }); break;
+    case 'picked': sendStates(); note(e.id, { k: 'say', title: 'Ball picked up', hint: 'Eight shots is the limit.' }); if (person(e.id)) meme('picked'); break;
+    case 'sunk': board(); sound('cup'); sound('cheer'); sendStates(); call(`${name(e.id)}: ${e.strokes === 1 ? 'hole in one!' : { birdie: 'birdie!', par: 'par', bogey: `${e.strokes} shots` }[e.key]}`, 1700, tint(e.id)); note(e.id, { k: 'say', title: 'In the hole!', hint: `${e.n} points`, good: true }); meme(e.key === 'ace' ? 'hole1' : e.key, { n: name(e.id) }); break;
+    case 'holed': board(); sendStates(); break;
+    // pillow fight
+    case 'whack': if (e.shot === undefined) { sound('big'); meme('chappal', { n: name(e.id), m: name(e.to) }, 1700); note(e.to, { k: 'say', title: 'Your ball got whacked!', good: false }); sendStates(); break; }
+      sound(e.big ? 'big' : 'pouf'); note(e.id, { k: 'hit', shot: name(e.to), quality: 1, big: e.big, word: e.big ? 'Dhishoom!' : 'Whack!' }); note(e.to, { k: 'say', title: 'Ouch!', good: false, ms: 400 }); if (e.big && Math.random() < 0.35) meme('big', { n: name(e.id), m: name(e.to) }, 1300); break;
+    case 'dodge': sound('squeak'); note(e.id, { k: 'say', title: 'Dodged!', good: true, ms: 600 }); break;
+    case 'grab': sound(e.what === 'kela' ? 'slip' : 'good'); sendStates(); note(e.id, { k: 'say', title: GRAB[e.what], good: e.what !== 'kela', ms: 900 }); if (e.what === 'kela') meme('slip', { n: name(e.id) }, 1500); break;
+    case 'fell': sound('fall'); sound('ooh'); sendStates(); note(e.id, { k: 'say', title: 'You fell off!', hint: 'Back next round.', good: false }); meme('fell', { m: name(e.id), n: name(e.by) }, 1900); break;
+    case 'round': board(); sound('bell'); sound('cheer'); sendStates(); call(`${name(e.id)} is the last one up!`, 2200, tint(e.id)); meme('last1', { n: name(e.id) }, 2600); note(e.id, { k: 'say', title: 'You won the round!', good: true }); break;
+    // kites
+    case 'crossed': if (person(e.id)) { sound('tick'); note(e.id, { k: 'say', title: 'Yank now!', hint: 'Swing hard to cut.', good: true, ms: 700 }); } break;
+    case 'saw': sound('saw'); note(e.id, { k: 'hit', shot: '', quality: 1, word: 'Khich!' }); note(e.to, { k: 'say', title: 'They are cutting you!', hint: 'Yank back, or tap to dive away.', good: false, ms: 700 }); break;
+    case 'kati': board(); sound('cheer'); sound('snap'); sendStates(); call(`${name(e.to)}: kati patang!`, 1500, tint(e.to)); meme(e.id ? 'kati' : 'crow', { n: name(e.id), m: name(e.to) }, 2000); note(e.id, { k: 'say', title: 'Kai po che!', hint: '3 points', good: true }); note(e.to, { k: 'say', title: 'Kati patang!', hint: 'New kite coming.', good: false }); break;
+    case 'star': board(); sound('good'); note(e.id, { k: 'say', title: `+${e.n}`, good: true, ms: 500 }); break;
+    case 'loot': board(); sound('good'); meme('loot', { n: name(e.id) }, 1500); break;
+    case 'peck': sound('caw'); note(e.id, { k: 'say', title: 'Crow!', good: false, ms: 600 }); if (person(e.id)) meme('crow', { n: name(e.id) }, 1500); break;
     case 'over': {
-      motor(null); if (tune) music('party'); sound('win'); sound('cheer'); board(); meme('over', 4500);
+      if (tryout?.done) { endTryout(); break; }
+      if (tryout) { match = null; begin(); break; } // still learning: go again
+      motor(null); if (tune) music('party'); sound('win'); sound('cheer'); board();
       const won = game.rally ? match.teams[e.team] : match.winners; for (const w of won) { const p = players.find(p => p.id === w.id); if (p) p.wins = (p.wins ?? 0) + 1; }
-      const names = won.map(p => p.name).join(' & '), s = match.stats;
+      const names = won.map(p => p.name).join(' & '), s = match.stats; meme('over', { n: names }, 4500);
       if (game.rally) overlay(`${names} ${won.length > 1 ? 'win' : 'wins'} ${Math.max(...match.score)}–${Math.min(...match.score)}`,
         `Longest rally: ${s.longest} shots${s.fastest ? `\nFastest smash: ${s.fastestBy}, ${s.fastest} km/h` : ''}${players.length === 3 ? '\nNext match, someone else plays solo.' : ''}`, 'Play again', again, 'Choose another game', toLobby);
-      else overlay(won.length > 1 ? `${names} share the win` : `${names} wins`, (game.teams ? match.score.join(' – ') : [...match.players].sort((a, b) => b.points - a.points).map(p => `${p.name}  ${p.points}`).join('\n')) + (match.summary() ? `\n\n${match.summary()}` : ''), 'Play again', again, 'Choose another game', toLobby);
+      else overlay(won.length > 1 ? `${names} share the win` : `${names} wins`, (game.teams ? match.score.join(' – ') : [...match.players].sort((a, b) => b.points - a.points).map((p, i) => game.id === 'rickshaw' ? `${i + 1}. ${p.name}` : `${p.name}  ${p.points}`).join('\n')) + (match.summary() ? `\n\n${match.summary()}` : ''), 'Play again', again, 'Choose another game', toLobby);
       refresh(); }
   }
 }
@@ -366,7 +416,8 @@ $('net').onchange = showCode;
 $('start').onclick = open;
 $('how').onclick = () => teach();
 $('teachNext').onclick = nextStep;
-$('teachSkip').onclick = endLesson;
+$('teachSkip').onclick = () => { if (lesson?.then) endLesson(true); else endLesson(true); };
+$('trySkip').onclick = endTryout;
 $('tune').onclick = () => { tune = !tune; $('tune').textContent = tune ? 'Music on' : 'Music off'; if (!tune) music(null); };
 stage.onStep = v => { if (match && Math.random() < 0.8) sound(game.id === 'badminton' && Math.random() < 0.12 ? 'squeak' : 'step'); };
 $('addBot').onclick = () => { if (players.length < 4) { newBot(smaller()); refresh(); showDemo(); } };
@@ -387,15 +438,35 @@ function step(dt) {
   if (match && !paused) live();
   stage.frame(paused ? 0 : dt);
 }
-/** Bars that change every frame: power, health and the engine note. */
-let barsFor = null;
+/* A small card for each person: laps and nitro, arrows and wind, damage, string… In split screen it sits in their own view. */
+let panels = [];
+function layPanels(list) {
+  panels = match.panel ? (stage.viewers ? list : match.players).map((p, i) => {
+    const d = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span'), m = document.createElement('div'), f = document.createElement('i'), l = document.createElement('small'); d.className = 'panel'; d.style.setProperty('--c', colorOf(p, true)); n.textContent = p.name; m.className = 'meter'; m.append(f); d.append(n, t, m, l);
+    const o = { p, d, t, m, f, l, was: '' }; if (!stage.viewers) return o;
+    const v = document.createElement('div'), c = cells(list.length)[i]; v.className = `view of${list.length}`; Object.assign(v.style, { left: `${c[0] * 100}%`, top: `${(1 - c[1] - c[3]) * 100}%`, width: `${c[2] * 100}%`, height: `${c[3] * 100}%` }); v.append(d); o.v = v;
+    if (game.id === 'archery') { v.insertAdjacentHTML('beforeend', '<svg class="sight" preserveAspectRatio="xMidYMid slice"></svg><i class="dot"></i>'); o.sight = v.querySelector('svg'); o.dot = v.querySelector('.dot'); }
+    o.pop = document.createElement('em'); v.append(o.pop); return o;
+  }) : [];
+  $('panels').className = stage.viewers ? 'split' : ['golf', 'brawl'].includes(game.id) ? 'column' : ''; $('panels').replaceChildren(...panels.map(o => o.v ?? o.d));
+}
+function pop(id, text) { const o = panels.find(o => o.p.id === id); if (!o?.pop) return; o.pop.textContent = text; o.pop.className = ''; void o.pop.offsetWidth; o.pop.className = 'on'; }
+/** Marks in the archery sight, in thousandths of a radian: how far an arrow drops at each distance. */
+function sight(o) {
+  const d = match.now.d, fov = stage.scope(d) * Math.PI / 180 * 1000, id = d; if (o.sightFor === id) return; o.sightFor = id; const h = fov / 2, u = fov / 100; o.sight.setAttribute('viewBox', `${-h} ${-h} ${fov} ${fov}`);
+  const marks = [30, 40, 50, 60].map(m => { const y = -Math.atan(match.dropAt(m) / m) * 1000; return y < h * 0.9 ? `<path d="M${-u * 5} ${y}H${u * 5}"/><text x="${u * 6.5}" y="${y + u * 1.4}" font-size="${u * 4}">${m}</text>` : ''; }).join('');
+  o.sight.innerHTML = `<circle r="${h * 1.9}" fill="none" stroke="#0009" stroke-width="${h * 1.95}"/><g fill="none" stroke="#111" stroke-width="${u * 0.45}"><circle r="${h * 0.92}" stroke-width="${u * 1.6}"/><path d="M${-h * 0.92} 0H${-u * 2}M${u * 2} 0H${h * 0.92}M0 ${-h * 0.92}V${-u * 2}M0 ${u * 2}V${h * 0.92}"/>${marks.replaceAll('<text', '<text stroke="none" fill="#111"')}</g><circle r="${u * 0.7}" fill="#e2372b"/>`;
+}
+/** Things that change every frame: power, panels and the engine note. */
 function live() {
   if (game.id === 'penalty') { const on = match.charge !== null && match.state === 'aim'; $('power').hidden = !on; if (on) $('power').firstElementChild.style.transform = `scaleX(${swell(match.t - match.charge)})`; }
-  if (game.id === 'rickshaw') { const p = match.players.find(p => !p.bot) ?? match.players[0]; match.state === 'race' ? motor(Math.min(1, p.speed / 24)) : motor(null); }
-  if (game.id !== 'boxing') return; const b = match.bars, id = match.bout + b.map(p => p.id).join();
-  if (barsFor?.id !== id || barsFor.match !== match) { barsFor = { id, match, fill: [] }; const side = p => { const d = document.createElement('div'), n = document.createElement('span'); n.textContent = p.name; d.append(n); for (let k = 0; k < 2; k++) { const u = document.createElement('u'), i = document.createElement('i'); u.append(i); d.append(u); barsFor.fill.push(i); } return d; }, t = document.createElement('time'); barsFor.time = t; $('bars').replaceChildren(side(b[0]), t, side(b[1])); }
-  b.forEach((p, i) => { barsFor.fill[i * 2].style.transform = `scaleX(${p.health / 100})`; barsFor.fill[i * 2 + 1].style.transform = `scaleX(${p.breath / 100})`; });
-  const left = String(Math.max(0, Math.ceil(match.clock ?? match.length))); if (barsFor.time.textContent !== left) barsFor.time.textContent = left;
+  if (game.id === 'rickshaw') { const p = match.players.find(p => !p.bot) ?? match.players[0]; match.state === 'race' ? motor(Math.min(1, p.speed / 27)) : motor(null); }
+  const hide = match.state === 'over'; if ($('panels').hidden !== hide) $('panels').hidden = hide; if (hide) return;
+  for (const o of panels) {
+    const q = match.panel(o.p), id = `${q.text}|${q.label}|${q.hot}|${q.bar === null}`; if (o.was !== id) { o.was = id; o.t.textContent = q.text; o.l.textContent = q.label; o.f.className = q.hot ? 'hot' : ''; o.m.hidden = q.bar === null; if (!o.p.bot && o.said !== q.label && game.id !== 'archery') { o.said = q.label; } }
+    if (q.bar !== null) o.f.style.transform = `scaleX(${q.bar.toFixed(3)})`;
+    if (o.sight) { const on = match.state === 'shoot' && (o.p.drawn !== null || stage.now - (o.p.keptAt ?? -9) < match.now.d / 55 + 0.5); if (o.on !== on) { o.on = on; o.sight.style.display = on ? 'block' : 'none'; o.dot.style.display = on || match.state === 'result' ? 'none' : 'block'; } if (match.state === 'result') o.dot.style.display = 'none'; sight(o); }
+  }
 }
 function loop(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);

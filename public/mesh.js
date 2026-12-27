@@ -12,16 +12,18 @@ export function canvasTexture(w, h, draw) {
   return t;
 }
 
-/** Bakes every plain-coloured solid mesh under `root` into one mesh per kind of lighting. */
-export function mergeStatic(root, { shadows = false } = {}) {
+/** Bakes every plain-coloured solid mesh under `root` into one mesh per kind of lighting. `cell` also splits a big place into blocks, so what is off camera is skipped. */
+export function mergeStatic(root, { shadows = false, cell = 0 } = {}) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert(), sets = new Map(), gone = [];
   root.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.userData.keep) return;
     const m = o.material; if (Array.isArray(m) || m.map || m.transparent || m.isShaderMaterial) { o.matrixAutoUpdate = false; o.updateMatrix(); o.castShadow = shadows; return; }
-    const key = m.isMeshBasicMaterial ? 'basic' : 'lit'; if (!sets.has(key)) sets.set(key, []); sets.get(key).push(o); gone.push(o);
+    const e = o.matrixWorld.elements, key = (m.isMeshBasicMaterial ? 'basic' : 'lit') + (cell ? ` ${Math.round(e[12] / cell)} ${Math.round(e[14] / cell)}` : ''); if (!sets.has(key)) sets.set(key, []); sets.get(key).push(o); gone.push(o);
   });
-  for (const [key, list] of sets) {
+  const paint = {};
+  for (const [id, list] of sets) {
+    const key = id.split(' ')[0];
     let n = 0, k = 0; for (const o of list) { n += o.geometry.attributes.position.count; k += o.geometry.index?.count ?? o.geometry.attributes.position.count; }
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), idx = new Uint32Array(k), v = V(), M = new THREE.Matrix4(), N = new THREE.Matrix3(); let at = 0, i = 0;
     for (const o of list) {
@@ -32,7 +34,7 @@ export function mergeStatic(root, { shadows = false } = {}) {
       at += p.count;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const mesh = new THREE.Mesh(g, key === 'basic' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(g, paint[key] ??= key === 'basic' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     mesh.castShadow = shadows; mesh.receiveShadow = !shadows && key === 'lit'; mesh.matrixAutoUpdate = false; root.add(mesh);
   }
   for (const o of gone) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }

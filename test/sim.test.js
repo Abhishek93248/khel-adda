@@ -124,7 +124,7 @@ test('every sport sends the ball where the player aims, for every kind of swing'
     for (const aim of [-1, 0, 1]) {
       const m = new Match({ sport, teams: bots(1, 1), rng: () => 0.5 }), p = m.teams[0][0], c = m.c;
       for (const q of m.players) q.bot = false;
-      m.state = 'rally'; m.stats.rally = 4; m.lastHitter = m.teams[1][0]; m.lastShot = 'clear'; m.track = []; m.touches = c.touches ? 2 : 0; m.bounces = c.bounce ? 1 : 0; m.landAt = 0;
+      m.state = 'rally'; m.stats.rally = 4; m.lastHitter = m.teams[1][0]; m.lastShot = 'clear'; m.track = []; m.touches = c.touches ? c.touches - 1 : 0; m.bounces = c.bounce ? 1 : 0; m.landAt = 0;
       Object.assign(p, { x: 0, z: c.home }); Object.assign(m.shuttle, { x: 0.3, y: sport === 'table' ? 1.05 : 2.2, z: c.home - 0.4, vx: 0, vy: -1, vz: 1 });
       m.plan = { id: p.id, at: m.t }; p.swing = { t: m.t + 0.1 * m.level.pace, kind, power, aim };
       m.tryHit(p);
@@ -138,7 +138,7 @@ test('every sport sends the ball where the player aims, for every kind of swing'
 const m0 = sport => COURTS[sport].singleW;
 
 test('a player who swings down hard on time gets smashes, soon enough and with fair warning', () => {
-  for (const sport of ['badminton', 'tennis']) {
+  for (const sport of ['badminton', 'tennis', 'table']) {
     const m = new Match({ sport, teams: [[{ id: 'h', name: 'H' }], bots(1, 1)[1]], target: 21, rng: seeded(3) });
     let clock = 0, due = null, hits = 0, smashes = 0, longest = 0, worst = 0;
     for (; clock < 900 && m.state !== 'over'; clock += 1 / 60) {

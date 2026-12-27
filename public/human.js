@@ -56,12 +56,17 @@ export function makeProp(kind, color) {
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.1, 12), std('#c99a5c', 0.6), 0.01);
     for (const [s, c] of [[1, '#c4231f'], [-1, '#17181a']]) { const d = add(new THREE.CylinderGeometry(0.078, 0.078, 0.006, 32), std(c, 0.65), 0.13); d.rotation.x = Math.PI / 2; d.position.z = s * 0.0035; }
     g.reach = 0.13;
-  } else if (kind === 'bat') {
-    add(new THREE.CylinderGeometry(0.016, 0.017, 0.3, 12), std(color, 0.9), 0.0);
-    const s = new THREE.Shape(); s.moveTo(-0.02, 0); s.lineTo(0.02, 0); s.quadraticCurveTo(0.054, 0.02, 0.054, 0.07); s.lineTo(0.054, 0.5); s.quadraticCurveTo(0, 0.56, -0.054, 0.5); s.lineTo(-0.054, 0.07); s.quadraticCurveTo(-0.054, 0.02, -0.02, 0);
-    const b = add(new THREE.ExtrudeGeometry(s, { depth: 0.026, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.009, bevelSegments: 1 }), std('#e3c08a', 0.55), 0.15); b.position.z = -0.013;
-    const lab = add(new THREE.PlaneGeometry(0.085, 0.24), new THREE.MeshLambertMaterial({ map: canvasTexture(96, 256, (c, W, H) => { c.fillStyle = color; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = '800 62px Bahnschrift, sans-serif'; c.save(); c.translate(W / 2, H / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GULLY', 0, 4, 230); c.restore(); }), side: THREE.DoubleSide }), 0.42); lab.position.z = 0.024;
-    g.reach = 0.5;
+  } else if (kind === 'putter') {
+    add(new THREE.CylinderGeometry(0.014, 0.012, 0.26, 10), std('#22262b'), 0.02); add(new THREE.CylinderGeometry(0.006, 0.006, 0.66, 8), std('#cfd6da'), 0.45);
+    const h = add(new THREE.BoxGeometry(0.035, 0.045, 0.14), std(color), 0.79); h.position.x = 0.0; g.reach = 0.8;
+  } else if (kind === 'pillow') { // a puffy cushion with piping, held by one corner seam
+    const p = new THREE.SphereGeometry(1, 18, 12), at = p.attributes.position; for (let i = 0; i < at.count; i++) { const f = v => Math.sign(v) * Math.abs(v) ** 0.42, x = f(at.getX(i)), y = f(at.getY(i)), z = at.getZ(i); at.setXYZ(i, x * 0.21, y * 0.29, z * 0.105 * (1 - 0.35 * Math.max(Math.abs(x), Math.abs(y)) ** 6)); } p.computeVertexNormals();
+    add(p, std('#fff7ea'), 0.36); for (const y of [0.2, 0.36, 0.52]) add(new THREE.BoxGeometry(0.37, 0.035, 0.205), std(color), y).scale.z = 0.98; add(new THREE.CylinderGeometry(0.03, 0.05, 0.1, 8), std(color), 0.05); g.reach = 0.38;
+  } else if (kind === 'bow') { // limbs along the shaft, the string on the archer's side
+    const H = 0.72, curve = t => new THREE.Vector3(0, t * H, 0.02 - 0.2 * t * t + (Math.abs(t) > 0.8 ? (Math.abs(t) - 0.8) * 0.35 : 0)), pts = Array.from({ length: 17 }, (_, i) => curve(i / 8 - 1));
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.013, 6), std('#8a4b22')); add(new THREE.CylinderGeometry(0.02, 0.02, 0.17, 10), std(color)).position.z = 0.02;
+    mergeStatic(g, { shadows: true }); const line = new THREE.BufferGeometry().setFromPoints([pts[0], new THREE.Vector3(0, 0, pts[0].z), pts[16]]), string = new THREE.Line(line, new THREE.LineBasicMaterial({ color: '#f4f0e2' })); string.frustumCulled = false;
+    const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.72, 6), std('#e9d9b0')); arrow.rotation.x = Math.PI / 2; g.add(string, arrow); g.userData = { string, arrow, rest: pts[0].z }; return g;
   } else if (kind === 'gloves') g.reach = 0.05;
   return mergeStatic(g, { shadows: true });
 }
@@ -225,7 +230,7 @@ export class Human {
     this.prop = makeProp(prop, color); if (this.prop) this.root.add(this.prop);
     this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.palm = V();
   }
-  /** Things worn: helmet, pads, boxing gloves, keeper gloves. */
+  /** Things worn: keeper gloves. */
   wear(list) {
     for (const k of Object.keys(this.extra)) for (const o of this.extra[k]) o.visible = list.includes(k);
     for (const k of list) if (!this.extra[k]) this.extra[k] = makeWear(k, this);
@@ -281,8 +286,6 @@ export class Human {
 
 function makeWear(kind, human) {
   const lam = c => new THREE.MeshLambertMaterial({ color: c }), put = (bone, build) => { const g = new THREE.Group(); build((geo, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, lam(c)); m.position.set(x, y, z); g.add(m); return m; }); mergeStatic(g, { shadows: true }); human.bones[bone].add(g); return g; }, ball = (r, a = 14, b = 10) => new THREE.SphereGeometry(r, a, b);
-  if (kind === 'helmet') return [put(B.head, add => { const s = add(new THREE.SphereGeometry(0.128, 20, 12, 0, 7, 0, 1.62), human.color, 0, 0.035, 0.004); s.scale.set(0.93, 1.05, 1.08); const p = add(new THREE.CylinderGeometry(0.1, 0.11, 0.012, 18, 1, false, Math.PI / 2, Math.PI), human.color, 0, 0.045, -0.075); p.scale.z = 0.8; for (let i = 0; i < 4; i++) { const b = add(new THREE.TorusGeometry(0.1, 0.0035, 5, 16, Math.PI), '#cfd6da', 0, -0.012 - i * 0.026, -0.03); b.rotation.x = -Math.PI / 2; } })];
-  if (kind === 'pads') return [0, 1].map(k => put(B.shin[k], add => { for (let i = -2; i <= 2; i++) { const b = add(new THREE.CapsuleGeometry(0.021, 0.36, 3, 8), '#f4f4ef', i * 0.031, 0.2, 0.052 - Math.abs(i) * 0.012); b.castShadow = true; } add(ball(0.066), '#f4f4ef', 0, -0.01, 0.034).scale.set(1.15, 1.1, 0.8); for (const y of [0.1, 0.27]) add(new THREE.CylinderGeometry(0.066, 0.062, 0.025, 14), human.color, 0, y, 0.004); }));
-  const box = kind === 'boxing'; return [0, 1].map(k => put(B.hand[k], add => { const c = box ? '#c8201f' : '#f2f3ee', r = box ? 0.072 : 0.052; add(ball(r), c, 0, 0.062, 0).scale.set(0.95, 1.12, box ? 0.92 : 0.55); add(ball(r * 0.5), c, (k ? 1 : -1) * r * 0.75, 0.035, -0.012).scale.set(0.8, 1.25, 0.8); add(new THREE.CylinderGeometry(0.046, 0.041, 0.075, 14), box ? '#f4f4ef' : human.color, 0, -0.03, 0); if (!box) for (let i = 0; i < 4; i++) add(new THREE.CapsuleGeometry(0.013, 0.045, 3, 6), c, (i - 1.5) * 0.025, 0.125, 0); }));
+  return [0, 1].map(k => put(B.hand[k], add => { const c = '#f2f3ee', r = 0.052; add(ball(r), c, 0, 0.062, 0).scale.set(0.95, 1.12, 0.55); add(ball(r * 0.5), c, (k ? 1 : -1) * r * 0.75, 0.035, -0.012).scale.set(0.8, 1.25, 0.8); add(new THREE.CylinderGeometry(0.046, 0.041, 0.075, 14), human.color, 0, -0.03, 0); for (let i = 0; i < 4; i++) add(new THREE.CapsuleGeometry(0.013, 0.045, 3, 6), c, (i - 1.5) * 0.025, 0.125, 0); }));
 }
 export const STAND = () => ({ pelvis: [0, 0.9, 0], lean: 0.12, side: 0, twist: 0, hands: { R: [0.24, 1.08, 0.36], L: [-0.24, 1.1, 0.34] }, feet: { R: [0.19, 0, 0.02], L: [-0.19, 0, 0.02] }, shaft: [-0.1, 0.8, 0.6], face: [0, -0.5, 0.8], look: [0, 0, 1], grip: { R: 0.95, L: 0.4 } });

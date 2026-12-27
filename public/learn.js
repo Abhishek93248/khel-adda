@@ -2,61 +2,65 @@
 // move: the phone animation (gesture.css). show: what the 3D player demonstrates. test: what counts as done.
 const timing = { move: 'beat', test: { beat: true } };
 const step = (title, text, o) => ({ title, text, ...o });
+// goal: the game in one sentence. steps: movements to try one by one. play: what to do in the practice game: [event, how often, words].
 export const LESSONS = {
-  badminton: [
-    step('Swing up to lift', 'Move the phone like a racket, from low to high. A gentle swing drops it just over the net.', { move: 'up', show: { name: 'under' }, test: { kind: 'under' } }),
-    step('Swing sideways to drive', 'The shuttle goes the way you swing: left to right sends it right.', { move: 'side', show: { name: 'forehand' }, test: { kind: 'flat' } }),
+  badminton: { goal: 'Land the shuttle on their side. Your player runs, you swing.', play: [['hit', 3, 'Hit the shuttle 3 times']], steps: [
+    step('Swing when the ring closes', 'Your player runs by themselves. When the big ring meets the small one, swing.', { ...timing, need: 2, show: { name: 'overhead' } }),
     step('Swing down hard to smash', 'When the shuttle is high, bring the phone down fast. Past the yellow line is a smash.', { move: 'down', show: { name: 'overhead', jump: true }, test: { kind: 'over', power: 0.4 }, meter: 0.4 }),
-    step('Hit when the ring closes', 'Your player runs by themselves. You choose the moment: swing when the big ring meets the small one.', { ...timing, show: { name: 'overhead' } }),
-  ],
-  table: [
-    step('Swing sideways to drive', 'Quick, short swings. The ball goes the way you swing.', { move: 'side', show: { name: 'forehand' }, test: { kind: 'flat' } }),
-    step('Swing down hard to smash', 'Past the yellow line is a smash. A softer one is a chop.', { move: 'down', show: { name: 'forehand' }, test: { kind: 'over', power: 0.4 }, meter: 0.4 }),
-    step('Hit when the ring closes', 'Your player moves by themselves. Swing when the big ring meets the small one.', { ...timing, show: { name: 'backhand' } }),
-  ],
-  tennis: [
+    step('Up lifts, sideways drives', 'Try a swing up. Swinging to the left or right also aims the shot.', { move: 'up', show: { name: 'under' }, test: { kind: 'under' } }),
+  ] },
+  table: { goal: 'Keep the ball on the table and out of their reach.', play: [['hit', 3, 'Hit the ball 3 times']], steps: [
+    step('Swing when the ring closes', 'Your player moves by themselves. Swing when the big ring meets the small one.', { ...timing, need: 2, show: { name: 'backhand' } }),
+    step('Swing down hard to smash', 'The ball sits up nice and high: hit it! Past the yellow line is a smash.', { move: 'down', show: { name: 'forehand' }, test: { kind: 'over', power: 0.4 }, meter: 0.4 }),
+    step('Swing left or right to aim', 'The ball goes the way you swing. Up gives topspin.', { move: 'side', show: { name: 'forehand' }, test: { kind: 'flat' } }),
+  ] },
+  tennis: { goal: 'Hit it past them, inside the lines.', play: [['hit', 3, 'Hit the ball 3 times']], steps: [
+    step('Swing when the ring closes', 'Your player runs by themselves. Swing when the big ring meets the small one.', { ...timing, need: 2, show: { name: 'backhand' } }),
     step('Swing sideways to hit', 'Harder swings go faster. The ball goes the way you swing.', { move: 'side', show: { name: 'forehand' }, test: { kind: 'flat' } }),
     step('Swing up for a lob', 'Low to high sends the ball over a player at the net.', { move: 'up', show: { name: 'forehand' }, test: { kind: 'under' } }),
-    step('Hit when the ring closes', 'Your player runs by themselves. Swing when the big ring meets the small one.', { ...timing, show: { name: 'backhand' } }),
-  ],
-  volleyball: [
-    step('Swing up to pass', 'Up digs the ball, then sets it for the attack.', { move: 'up', show: { name: 'dig' }, test: { kind: 'under' } }),
-    step('Swing down hard to spike', 'On the third touch your player jumps. Bring the phone down fast.', { move: 'down', show: { name: 'overhead', jump: true }, test: { kind: 'over', power: 0.4 }, meter: 0.4 }),
-    step('Hit when the ring closes', 'Three touches, three rings. Swing each time the big ring meets the small one.', { ...timing, show: { name: 'set' } }),
-  ],
-  cricket: [
-    step('Batting: swing when the ring closes', 'The yellow mark shows where the ball will land. Wait for it, then swing.', { ...timing, who: 'batter', show: { name: 'bat' } }),
-    step('Swing up for a six', 'Down keeps the ball on the ground, sideways pulls or cuts, up and hard goes over the rope.', { move: 'up', who: 'batter', show: { name: 'bat' }, test: { kind: 'under', power: 0.4 }, meter: 0.4 }),
-    step('Bowling: point, tap, then swing', 'Point to choose where the ball lands. Tap the screen to run in. Swing over your shoulder at the line.', { move: 'tap', who: 'bowler', show: { name: 'bowl' }, test: { tapThenSwing: true } }),
-  ],
-  penalty: [
+  ] },
+  volleyball: { goal: 'Pass it up, then spike it into their sand.', play: [['hit', 3, 'Touch the ball 3 times']], steps: [
+    step('Any swing passes the ball', 'Your player runs and jumps by themselves. Swing up when the big ring meets the small one.', { ...timing, need: 2, show: { name: 'dig' } }),
+    step('Second touch: swing down to spike', 'Your player jumps at the net. Bring the phone down fast.', { move: 'down', show: { name: 'overhead', jump: true }, test: { kind: 'over', power: 0.4 }, meter: 0.4 }),
+  ] },
+  brawl: { goal: 'Knock everyone off the roof. The last one standing wins.', play: [['whack', 3, 'Land 3 hits'], ['dash', 1, 'Dodge once']], steps: [
+    step('Tilt to walk', 'Tilt the phone left, right, forwards or back. Stay away from the edge: the roof shrinks.', { move: 'tilt', show: { name: 'whackflat', every: 2.6 }, test: { sweep: true } }),
+    step('Swing to whack', 'Sideways is quick. Down is heavy. Up sends them flying. The higher their damage, the further they go.', { move: 'side', show: { name: 'whackflat', every: 1.4 }, test: { kind: 'any' }, need: 2 }),
+    step('Tap to dodge', 'A quick dash that hits cannot touch. Great near the edge.', { move: 'tap', show: { name: 'whackunder', every: 1.8 }, test: { tap: true } }),
+  ] },
+  kites: { goal: 'Cut the other kites and catch stars. Most points when time runs out wins.', play: [['star', 1, 'Catch a star'], ['saw', 1, 'Yank across a string']], steps: [
+    step('Point to fly your kite', 'Your kite follows the phone. Point left, then right.', { move: 'point', show: { name: 'fly' }, test: { sweep: true } }),
+    step('Cross a string, then yank', 'When your string crosses theirs, sparks fly. Swing hard to cut it. From above you cut deeper.', { move: 'down', show: { name: 'fly' }, test: { kind: 'any', power: 0.3 }, meter: 0.3 }),
+    step('Tap for a quick dive', 'Use it to escape, or to reach a star or a loose kite.', { move: 'tap', show: { name: 'fly' }, test: { tap: true } }),
+  ] },
+  rickshaw: { goal: 'First home wins. Shoving is allowed.', play: [['boost', 1, 'Use nitro'], ['drift', 1, 'Drift round a bend']], steps: [
+    step('Tilt to steer', 'Hold the phone like a handlebar and tilt it. Tilt hard in a bend to drift: drifting fills your nitro.', { move: 'tilt', show: { name: 'steer' }, test: { sweep: true } }),
+    step('Tap for nitro', 'Chai fills it too. Hit others while boosting to spin them round.', { move: 'tap', show: { name: 'steer' }, test: { tap: true } }),
+    step('Swing sideways to shove', 'Push the auto next to you off its line.', { move: 'side', show: { name: 'steer' }, test: { kind: 'flat' } }),
+    step('Swing down to throw a chappal', 'Pick up a gift box first. Without one, it honks and cows move.', { move: 'down', show: { name: 'steer' }, test: { kind: 'over' } }),
+  ] },
+  golf: { goal: 'Get your ball in the hole in as few shots as you can. Everyone plays at once.', play: [['putt', 2, 'Hit your ball twice']], steps: [
+    step('Point to aim', 'The coloured dots show where your ball will go. Point left, then right.', { move: 'point', show: { name: 'putt', every: 2.4 }, test: { sweep: true } }),
+    step('Swing to putt', 'A soft swing rolls a little, a hard swing goes far. Try a soft one: stay below the yellow line.', { move: 'up', show: { name: 'putt', every: 1.9 }, test: { kind: 'any', soft: 0.5 }, meter: 0.5 }),
+    step('Tap to use a gift', 'Boxes give powers: rocket, ghost ball, magnet, or a chappal to whack a rival ball.', { move: 'tap', show: { name: 'putt', every: 2.4 }, test: { tap: true } }),
+  ] },
+  archery: { goal: 'Three arrows at each target. Closest to the middle scores 10.', play: [['arrow', 3, 'Shoot 3 arrows']], steps: [
+    step('Point to look around', 'Your part of the screen moves with the phone. Point left, then right.', { move: 'point', show: { name: 'archer' }, test: { sweep: true } }),
+    step('Tap to draw, tap to shoot', 'The first tap pulls the string and zooms in. Get steady, then tap again.', { move: 'tap', show: { name: 'draw' }, test: { tap: true }, need: 2 }),
+    step('Aim against the wind', 'Wind to the right? Aim left. Far targets: use the lower marks in the sight. Try it: point left, then right.', { move: 'point', show: { name: 'draw' }, test: { sweep: true } }),
+  ] },
+  bowling: { goal: 'Knock down all ten pins, in two balls at most.', play: [['pins', 1, 'Bowl one ball']], steps: [
+    step('Point to choose your line', 'Yellow dots show the path. Tilt your wrist and it bends: that is a hook.', { move: 'point', who: 'bowler', show: { name: 'roll', every: 3, lead: 1.2 }, test: { sweep: true } }),
+    step('Swing up to bowl', 'An underarm swing. Harder is faster.', { move: 'up', who: 'bowler', show: { name: 'roll', every: 2.4, lead: 0.9 }, test: { kind: 'any' } }),
+    step('Tilt to steer it as it rolls', 'You can still nudge the ball after letting go. Try tilting left, then right.', { move: 'tilt', who: 'bowler', show: { name: 'roll', every: 3, lead: 1.2 }, test: { sweep: true } }),
+    step('Tap to change the ball', 'Heavy, curvy, or the Diwali bomb. You get one bomb per match!', { move: 'tap', who: 'bowler', show: { name: 'roll', every: 3, lead: 1.2 }, test: { tap: true } }),
+  ] },
+  penalty: { goal: 'Score past the wall and the keeper, then keep goal yourself.', play: [['kick', 1, 'Take one kick']], steps: [
     step('Point to aim', 'The yellow target follows your phone. Point left, then right.', { move: 'point', who: 'shooter', show: { name: 'point' }, test: { sweep: true } }),
     step('Hold, then let go to shoot', 'Hold a finger on the screen and the power bar fills. Let go when it is where you want it.', { move: 'hold', who: 'shooter', show: { name: 'kick' }, test: { release: true }, meter: 0.85 }),
     step('Tilt your wrist to curl it', 'The dots show the path. When they turn red the wall is in the way: curl round it or aim over it.', { move: 'tilt', who: 'shooter', show: { name: 'kick' }, test: { roll: true } }),
     step('In goal: swing left or right', 'Dive the way the ball is going as soon as it is kicked. Up is high, down is low.', { move: 'side', who: 'keeper', show: { name: 'keeper' }, test: { kind: 'any' } }),
-  ],
-  hurdles: [
-    step('Pump your arm to run', 'Hold the phone tight and move your arm as if you were sprinting. Faster arm, faster runner.', { move: 'pump', show: { name: 'run' }, test: { run: 0.45 }, meter: 0.45 }),
-    step('Tap the screen to jump', 'Tap just before each hurdle.', { move: 'tap', show: { name: 'hurdle', lead: 0.3, every: 1.6 }, test: { tap: true } }),
-  ],
-  boxing: [
-    step('Swing down to jab', 'Fast and cheap. Good for finding your distance.', { move: 'down', show: { name: 'jabR', every: 1.3 }, test: { kind: 'over' } }),
-    step('Swing sideways to hook', 'Slower but heavier. Swing the way you want the punch to travel.', { move: 'side', show: { name: 'hookR', every: 1.5 }, test: { kind: 'flat' } }),
-    step('Swing up for an uppercut', 'The big one. It goes through a guard, but it is slow and tiring.', { move: 'up', show: { name: 'uppercutR', every: 1.7 }, test: { kind: 'under' } }),
-    step('Hold the phone upright to block', 'Or hold a finger on the screen. Block, wait for a miss, then hit back.', { move: 'upright', show: { name: 'guard' }, test: { guard: true } }),
-  ],
-  bowling: [
-    step('Point to choose your line', 'The dots on the lane follow your phone. Point left, then right.', { move: 'point', who: 'bowler', show: { name: 'point' }, test: { sweep: true } }),
-    step('Swing up to bowl', 'An underarm swing, like the real thing. Harder is faster. Swing across to curve the ball.', { move: 'up', who: 'bowler', show: { name: 'roll', every: 2.4, lead: 0.9 }, test: { kind: 'any' } }),
-  ],
-  rickshaw: [
-    step('Tilt to steer', 'Tilt the phone left and right, or point it where you want to go.', { move: 'tilt', show: { name: 'steer' }, test: { sweep: true } }),
-    step('Shake it for the horn', 'Cows get off the road when they hear you coming.', { move: 'side', show: { name: 'steer' }, test: { kind: 'any' } }),
-    step('Tap for a chai boost', 'Collect chai on the road, then tap the screen to use it.', { move: 'tap', show: { name: 'steer' }, test: { tap: true } }),
-  ],
-  tug: [
-    step('Pull on every beat', 'Swing the phone towards you when the big ring meets the small one. Pulling between beats makes you slip.', { ...timing, need: 3, show: { name: 'tug' } }),
-  ],
+  ] },
 };
 /** Reads the direction of the phone: x left/right, y down/up, roll wrist tilt (all -1 to 1), up when held upright. */
 export function aimFrom(s, n) {
@@ -67,17 +71,15 @@ export function aimFrom(s, n) {
 export class Trial {
   constructor(step) { this.step = step; this.done = false; this.level = 0; this.count = 0; this.low = this.high = false; }
   input(m, beatOff = 9) {
-    const t = this.step.test, swing = m.t === 'swing'; if (swing) this.level = m.power; if (m.t === 'run') this.level = m.e;
+    const t = this.step.test, swing = m.t === 'swing'; if (swing) this.level = m.power;
     let ok = false;
-    if (swing && t.kind) ok = (t.kind === 'any' || m.kind === t.kind) && m.power >= (t.power ?? 0);
-    if (swing && t.beat && Math.abs(beatOff) < 0.24) ok = ++this.count >= (this.step.need ?? 1);
+    const often = () => ++this.count >= (this.step.need ?? 1);
+    if (swing && t.kind) ok = (t.kind === 'any' || m.kind === t.kind) && m.power >= (t.power ?? 0) && m.power <= (t.soft ?? 1) && often();
+    if (swing && t.beat && Math.abs(beatOff) < 0.24) ok = often();
     if (t.sweep && m.t === 'aim') { const v = Math.abs(m.roll ?? 0) > Math.abs(m.x) ? m.roll : m.x; if (v < -0.4) this.low = true; if (v > 0.4) this.high = true; ok = this.low && this.high; }
     if (t.roll && m.t === 'aim') ok = Math.abs(m.roll) > 0.35 || (m.touch && Math.abs(m.x) > 0.4);
-    if (t.guard && ((m.t === 'aim' && m.up) || (m.t === 'hold' && m.on))) ok = true;
     if (m.t === 'hold') { if (m.on) this.held = true; else if (this.held && t.release) ok = true; }
-    if (t.tap && (m.t === 'jump' || (m.t === 'hold' && m.on))) ok = true;
-    if (t.tapThenSwing) { if (m.t === 'hold' || m.t === 'jump') this.tapped = true; if (swing && this.tapped) ok = true; }
-    if (t.run && m.t === 'run' && m.e >= t.run) ok = ++this.count > 7;
+    if (t.tap && m.t === 'tap') ok = often();
     return this.done ||= ok;
   }
 }
