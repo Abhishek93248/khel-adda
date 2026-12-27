@@ -1,4 +1,5 @@
 import { poseFromAngles, headingOf, toPlayer, SwingDetector } from '/motion.js';
+import { gesture } from '/gesture.js';
 
 const $ = id => document.getElementById(id);
 const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
@@ -79,15 +80,21 @@ function fail(text) { show('join'); $('joinMsg').textContent = text; $('form').q
 /* ---------- what the player sees ---------- */
 let cueTimer = 0, nowTimer = 0;
 function status(title, hint = '') { $('cue').textContent = title; $('hint').textContent = hint; }
+// The same instructions, worded for people who swipe instead of moving the phone.
+const WORDS = [[/\b([Ss])wing\b/g, '$1wipe'], ['Pump your arm to run', 'Rub up and down to run'], [/Hold the phone tight and move your arm.*/, 'Rub the screen up and down as fast as you can.'], ['Point your phone at', 'Drag towards'], ['Point your phone to', 'Drag to'], [/follows? your phone/g, m => m.replace('phone', 'finger')], ['Hold the phone upright', 'Hold the screen'], [' Hold the screen, or hold the phone upright, to block.', ' Hold the screen to block.'], ['Or hold a finger on the screen. Block', 'Block'], ['Shake it', 'Swipe up'], ['Shake for', 'Swipe up for'], ['bring the phone down fast', 'swipe down fast'], ['Bring the phone down fast', 'Swipe down fast'], ['Move the phone like a racket, from low to high.', 'From low to high on the screen.'], [', or point it where you want to go', ''], ['Tilt the phone left', 'Drag left'], ['the phone towards you', 'down'], [/\b(Point|Tilt your wrist|Tilt)\b/g, 'Drag'], [/\bpoint\b/g, 'drag']];
+const swipes = s => touch ? WORDS.reduce((t, [a, b]) => t.replace(a, b), s ?? '') : s ?? '';
+const acting2 = () => info.screen === 'play' || info.screen === 'learn';
+function power(v) { const min = info.learn?.meter || 0.4; $('fill').style.width = `${v * 100}%`; $('fill').className = v >= min ? 'hot' : ''; $('line').style.left = `${min * 100}%`; }
 function idle() {
   $('racket').classList.remove('now');
-  if (info.screen === 'play') status(info.task?.title ?? 'Ready', touch && info.input === 'run' ? 'Rub the screen up and down to run. Tap to jump.' : touch ? (info.task?.hint ?? '').replace(/\bSwing\b/g, 'Swipe').replace(/\bswing\b/g, 'swipe') : info.task?.hint ?? '');
+  if (info.screen === 'learn') { const l = info.learn; return l.done ? status('Shabash!', l.n < l.of ? 'Next one coming up.' : 'You are ready to play.') : status(swipes(l.title), swipes(l.text)); }
+  if (info.screen === 'play') status(swipes(info.task?.title ?? 'Ready'), touch && info.input === 'run' ? 'Rub the screen up and down to run. Tap to jump.' : swipes(info.task?.hint));
   else if (info.screen === 'paused') status('Paused', 'A player lost connection.');
   else if (info.screen === 'wait') status('Next match', 'A match is running. You will be in the next one.');
   else if (info.screen === 'over') status(info.won ? 'You won!' : 'Good game', '');
   else status("You're in", info.canStart ? (touch ? 'Start when everyone has joined.' : 'Try a swing now to see how it reads.') : info.need || 'Waiting for another player.');
 }
-let acting = false, notice = 0; // while a longer message is showing, state updates must not wipe it
+let shown = '', acting = false, notice = 0; // while a longer message is showing, state updates must not wipe it
 function render() {
   document.documentElement.style.setProperty('--team', info.color || '#1b6b5c');
   $('who').textContent = info.name || name;
@@ -95,19 +102,22 @@ function render() {
   $('go').hidden = !info.canStart;
   $('go').textContent = info.screen === 'over' ? 'Play again' : 'Start';
   $('pick').hidden = !info.games;
+  const l = info.learn; $('racket').classList.toggle('learn', !!l); $('skip').hidden = $('move').hidden = !l; $('meter').hidden = !l?.meter; if (l) { gesture($('move'), l.move, touch); if (l.n + l.title !== shown) { shown = l.n + l.title; power(0); buzz([30]); clearTimeout(cueTimer); notice = 0; } }
   if (info.games && document.activeElement !== $('game')) { if ($('game').length !== info.games.length) $('game').replaceChildren(...info.games.map(([id, n]) => new Option(n, id))); $('game').value = info.game; }
   if (info.task?.act && !acting) buzz([40, 50, 40]); acting = !!info.task?.act;
-  if (performance.now() > notice || info.screen === 'play') idle();
+  if (performance.now() > notice) idle();
 }
-function flash(title, hint, ms) { clearTimeout(cueTimer); status(title, hint); cueTimer = setTimeout(idle, ms); }
+function flash(title, hint, ms) { clearTimeout(cueTimer); notice = performance.now() + ms - 20; status(title, hint); cueTimer = setTimeout(idle, ms); }
 function cue(m) {
   clearTimeout(nowTimer); $('racket').classList.remove('now');
   if (m.k === 'turn') {
+    notice = 0;
     clearTimeout(cueTimer);
-    status('Get ready', '');
-    nowTimer = setTimeout(() => { status(m.text || 'Swing!', ''); $('racket').classList.add('now'); nowTimer = setTimeout(idle, 380); }, Math.max(0, m.inSec * 1000 - 130));
-  } else if (m.k === 'hit') { buzz(m.quality > 0.7 ? [35] : [15, 30, 15]); thwack(m.big); flash(m.quality > 0.85 ? 'Perfect' : m.quality > 0.55 ? 'Good' : 'Mistimed', m.big ? `${m.shot}, ${m.kmh} km/h` : m.shot, 1100); }
-  else if (m.k === 'miss') flash('Missed', '', 700);
+    if (info.learn) idle(); else status('Get ready', '');
+    if (m.chance && !info.learn) status('High ball!', touch ? 'Swipe down fast to smash.' : 'Swing down hard to smash.');
+    nowTimer = setTimeout(() => { status(swipes(m.text || 'Swing!'), ''); $('racket').classList.add('now'); nowTimer = setTimeout(idle, 380); }, Math.max(0, m.inSec * 1000 - 130));
+  } else if (m.k === 'hit') { buzz(m.big ? [90] : m.quality > 0.7 ? [35] : [15, 30, 15]); thwack(m.big); if (m.big) { $('racket').classList.remove('big'); void $('racket').offsetWidth; $('racket').classList.add('big'); } flash(m.word ?? (m.quality > 0.85 ? 'Perfect' : m.quality > 0.55 ? 'Good' : 'Mistimed'), (m.big && m.kmh ? `${m.shot}, ${m.kmh} km/h` : m.shot) + (m.why ? `, ${m.why}` : ''), 1100); }
+  else if (m.k === 'miss') flash('Missed', m.why ?? '', 800);
   else if (m.k === 'say') { buzz(m.good ? [60, 60, 60] : [120]); flash(m.title, m.hint ?? '', m.ms ?? 1700); }
 }
 const buzz = p => { try { navigator.vibrate?.(p); } catch { /* unsupported */ } };
@@ -128,7 +138,7 @@ function onOrientation(e) {
   pose = poseFromAngles(e.alpha, e.beta, e.gamma || 0);
   sawMotion = true;
   const now = performance.now();
-  if (screen === 'racket' && !touch && info.screen === 'play' && now - lastPoseSent > 33) {
+  if (screen === 'racket' && !touch && acting2() && now - lastPoseSent > 33) {
     lastPoseSent = now;
     const r = v => toPlayer(v, heading).map(x => Math.round(x * 100) / 100);
     toGame({ t: 'pose', s: r(pose.shaft), n: r(pose.normal) });
@@ -139,22 +149,25 @@ function onMotion(e) {
   if (!r || r.alpha === null || !pose || screen !== 'racket' || touch) return;
   rate = Math.hypot(r.alpha, r.beta, r.gamma);
   const s = detector.feed(performance.now(), rate, toPlayer(pose.shaft, heading));
-  if (info.input === 'run' && info.screen === 'play') return pump(Math.max(rate / 430, Math.hypot(e.acceleration?.x ?? 0, e.acceleration?.y ?? 0, e.acceleration?.z ?? 0) / 13) * detector.sensitivity);
-  if (s) { toGame({ t: 'swing', ...s }); if (info.screen !== 'play') practice(s); }
+  if (running()) return pump(Math.max(rate / 430, Math.hypot(e.acceleration?.x ?? 0, e.acceleration?.y ?? 0, e.acceleration?.z ?? 0) / 13) * detector.sensitivity);
+  if (s) swung(s);
 }
+/** A finished swing or swipe. */
+function swung(s) { toGame({ t: 'swing', ...s }); if (info.screen === 'learn') power(s.power); else if (info.screen !== 'play') practice(s); }
 /** Shows how a swing was read, so players can check direction and strength before a match. */
 function practice(s) {
-  const way = s.aim < -0.12 ? 'to the left' : s.aim > 0.12 ? 'to the right' : 'straight', hard = s.power > 0.52 ? 'Hard' : s.power > 0.25 ? 'Medium' : 'Gentle';
-  flash({ over: s.power > 0.52 ? 'Smash' : 'Down', under: 'Up', flat: 'Sideways' }[s.kind], `${hard}, ${way}`, 1600);
+  const way = s.aim < -0.12 ? 'to the left' : s.aim > 0.12 ? 'to the right' : 'straight', hard = s.power >= 0.4 ? 'Hard' : s.power > 0.2 ? 'Medium' : 'Gentle';
+  flash({ over: s.power >= 0.4 ? 'Smash' : 'Down', under: 'Up', flat: 'Sideways' }[s.kind], `${hard}, ${way}`, 1600);
 }
 /* Running: how hard the arm is pumping, smoothed over about a third of a second. */
 let effort = 0, effortAt = 0, effortSent = 0;
 function pump(now01) {
   const t = performance.now(), dt = Math.min(200, t - effortAt); effortAt = t;
   effort += (Math.min(1.1, now01) - effort) * (1 - Math.exp(-dt / 330));
+  if (info.screen === 'learn') power(Math.min(1, effort));
   if (t - effortSent > 90) { effortSent = t; toGame({ t: 'run', e: Math.round(Math.min(1, effort) * 100) / 100 }); }
 }
-setInterval(() => { if (info.input === 'run' && info.screen === 'play' && performance.now() - effortAt > 150) pump(0); }, 100);
+setInterval(() => { if (running() && performance.now() - effortAt > 150) pump(0); }, 100);
 async function enableMotion() {
   if (!window.isSecureContext || !('DeviceMotionEvent' in window)) return false;
   try {
@@ -169,19 +182,24 @@ async function enableMotion() {
 
 /* ---------- swipes, for phones without motion sensors ---------- */
 let start = null;
-const running = () => info.input === 'run' && info.screen === 'play';
-$('pad').addEventListener('pointerdown', e => { start = { x: e.clientX, y: e.clientY, t: performance.now() }; $('pad').setPointerCapture(e.pointerId); if (running() && !touch) { toGame({ t: 'jump' }); buzz([15]); } });
+const running = () => info.input === 'run' && acting2();
+// Point, line and steer: with swipes, the finger position does what the direction of the phone does.
+const mode = () => info.learn ? { point: 'aim', tilt: 'aim', hold: 'aim' }[info.learn.move] : info.task?.mode;
+let lastDrag = 0; const drag = e => { const now = performance.now(); if (now - lastDrag < 33) return; lastDrag = now; const r = $('pad').getBoundingClientRect(); toGame({ t: 'aim', x: Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2.4 - 1.2)), y: Math.max(-1, Math.min(1, 1.2 - (e.clientY - r.top) / r.height * 2.4)), touch: true }); };
+const press = on => { if (acting2() && !running()) { toGame({ t: 'hold', on }); $('racket').classList.toggle('held', on && (mode() === 'aim' || mode() === 'guard')); if (on) buzz([15]); } };
+$('pad').addEventListener('pointerdown', e => { start = { x: e.clientX, y: e.clientY, t: performance.now() }; $('pad').setPointerCapture(e.pointerId); if (running() && !touch) { toGame({ t: 'jump' }); buzz([15]); } if (!(touch && mode() === 'steer')) press(true); if (touch && mode() && mode() !== 'guard') drag(e); });
 $('pad').addEventListener('pointermove', e => {
   if (!touch || !start) return;
   if (running()) { const now = performance.now(), go = Math.hypot(e.clientX - (start.lx ?? start.x), e.clientY - (start.ly ?? start.y)); start.far = (start.far ?? 0) + go; pump(go / Math.max(8, now - (start.lt ?? start.t)) / 1.7); start.lx = e.clientX; start.ly = e.clientY; start.lt = now; return; }
+  if (['aim', 'line', 'steer'].includes(mode())) { drag(e); const up = start.y - e.clientY; if (mode() === 'steer' && up > 90) { start.y = -999; toGame({ t: 'swing', kind: 'under', power: 0.5, aim: 0 }); } start.sped = up / Math.max(30, performance.now() - start.t); return; }
   const dx = e.clientX - start.x, dy = e.clientY - start.y, d = Math.hypot(dx, dy);
-  if (d < 70) return;
+  if (d < 70 || (start.used && performance.now() - start.t < 260)) return;
   const speed = d / Math.max(8, performance.now() - start.t); // px per ms
   const s = { kind: Math.abs(dx) > Math.abs(dy) * 1.6 ? 'flat' : dy < 0 ? 'under' : 'over', power: Math.min(1, Math.max(0.05, speed / 2.6)), aim: Math.abs(dx) < d * 0.16 ? 0 : Math.max(-1, Math.min(1, dx / d * 1.4)) };
-  toGame({ t: 'swing', ...s }); if (info.screen !== 'play') practice(s);
-  start = null;
+  swung(s);
+  start = { x: e.clientX, y: e.clientY, t: performance.now(), used: true };
 });
-for (const ev of ['pointerup', 'pointercancel']) $('pad').addEventListener(ev, () => { if (touch && running() && start && (start.far ?? 0) < 18) { toGame({ t: 'jump' }); buzz([15]); } start = null; });
+for (const ev of ['pointerup', 'pointercancel']) $('pad').addEventListener(ev, e => { const quick = start && performance.now() - start.t < 260; if (touch && start) { if (running() ? (start.far ?? 0) < 18 : mode() === 'steer' && quick && Math.abs(e.clientX - start.x) < 25) { toGame({ t: 'jump' }); buzz([15]); } if (mode() === 'line' && start.sped > 0.25) swung({ kind: 'under', power: Math.min(1, start.sped / 1.6), aim: 0 }); } press(false); start = null; });
 
 /* ---------- buttons ---------- */
 let motionOk = false, lock = null;
@@ -222,6 +240,7 @@ $('mode').onclick = () => touch ? show('grip') : enterRacket(true);
 $('recentre').onclick = () => { if (pose) heading = headingOf(pose); detector.reset(); flash('Aimed', 'That direction is now straight ahead.', 1200); };
 $('feel').onclick = () => { feel = (feel + 1) % 3; store.set('racket.feel', FEEL[feel][0]); detector.sensitivity = FEEL[feel][1]; label(); flash(FEEL[feel][0][0].toUpperCase() + FEEL[feel][0].slice(1) + ' swings', ['Small swings hit hard.', 'The standard setting.', 'You need big swings.'][feel], 1500); };
 $('game').onchange = () => { toGame({ t: 'game', id: $('game').value }); $('game').blur(); };
+$('skip').onclick = () => toGame({ t: 'skip' });
 $('look').onclick = () => toGame({ t: 'look' });
 $('go').onclick = () => toGame({ t: 'start' });
 const label = () => { $('feel').textContent = `Swing: ${FEEL[feel][0]}`; };

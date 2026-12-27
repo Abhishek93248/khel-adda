@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Khel Adda</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/gesture.css">
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
 </head>
 <body>
@@ -30,7 +31,7 @@
       <label>Speed <select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="pro">Pro</option></select></label>
       <label id="viewRow">View <select id="viewMode"><option value="auto">Auto</option><option value="split">Split screen</option><option value="single">One camera</option></select></label>
     </div>
-    <div class="row"><button id="start" class="primary" disabled>Start</button><button id="addBot">Add computer player</button></div>
+    <div class="row"><button id="start" class="primary" disabled>Start</button><button id="addBot">Add computer player</button><button id="how">How to play</button></div>
     <p id="need" role="status"></p>
   </section>
 </main>
@@ -39,10 +40,22 @@
   <div id="board">
   </div>
   <p id="progress"></p>
+  <div id="bars" hidden></div>
+  <div id="power" hidden><i></i><b></b></div>
   <div id="shout"><p id="call" role="status"></p><p id="meme"></p></div>
   <p id="speed"></p>
-  <div id="tools"><button id="sound">Sound on</button><button id="voice">Voice on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
+  <div id="tools"><button id="sound">Sound on</button><button id="tune">Music on</button><button id="voice">Voice on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
 </div>
+
+<section id="teach" hidden aria-labelledby="teachTitle">
+  <p id="teachStep"></p>
+  <h2 id="teachTitle"></h2>
+  <p id="teachText"></p>
+  <div id="teachMove"></div>
+  <ul id="teachWho"></ul>
+  <div class="row"><button id="teachNext" class="primary">Next</button><button id="teachSkip">Skip tutorial</button></div>
+</section>
+<button id="wake" hidden>Click for sound</button>
 
 <div id="overlay" hidden>
   <div>

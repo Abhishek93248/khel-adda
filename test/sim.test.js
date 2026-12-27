@@ -97,7 +97,7 @@ test('internet delay is compensated', () => {
   const run = (delay, told) => {
     let q = 0, hits = 0, turns = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const m = new Match({ teams: [[{ id: 'h', name: 'H' }], bots(1, 1)[1]], rng: seeded(seed) });
+      const m = new Match({ level: 'pro', teams: [[{ id: 'h', name: 'H' }], bots(1, 1)[1]], rng: seeded(seed) });
       m.setLag('h', told);
       let at = null;
       for (let s = 0; s < 1500 && m.state !== 'over'; s += 1 / 60) {
@@ -114,7 +114,7 @@ test('internet delay is compensated', () => {
   };
   const lan = run(0, 0), raw = run(0.12, 0), fixed = run(0.12, 0.12);
   console.log('no delay', lan, '| 120 ms ignored', raw, '| 120 ms compensated', fixed);
-  assert.ok(fixed.quality > raw.quality + 0.08);
+  assert.ok(fixed.quality > raw.quality + 0.1 && fixed.returned > raw.returned);
   assert.ok(fixed.returned > lan.returned - 0.12);
 });
 
@@ -136,3 +136,23 @@ test('every sport sends the ball where the player aims, for every kind of swing'
   }
 });
 const m0 = sport => COURTS[sport].singleW;
+
+test('a player who swings down hard on time gets smashes, soon enough and with fair warning', () => {
+  for (const sport of ['badminton', 'tennis']) {
+    const m = new Match({ sport, teams: [[{ id: 'h', name: 'H' }], bots(1, 1)[1]], target: 21, rng: seeded(3) });
+    let clock = 0, due = null, hits = 0, smashes = 0, longest = 0, worst = 0;
+    for (; clock < 900 && m.state !== 'over'; clock += 1 / 60) {
+      if (m.state === 'serve' && m.server.id === 'h' && m.stateT > 1.2) m.swing('h', { kind: 'under', power: 0.6, aim: 0 });
+      const plan = m.plan; m.update(1 / 60);
+      if (due && plan && plan === m.plan && m.t >= plan.at && !due.seen) { due.seen = true; worst = Math.max(worst, Math.abs(clock - due.at)); }
+      if (due && clock >= due.at + 0.1) { due = null; m.swing('h', { kind: 'over', power: 0.6, aim: 0.3 }); }
+      for (const e of m.takeEvents()) {
+        if (e.type === 'turn' && e.id === 'h') { due = { at: clock + e.inSec }; longest = Math.max(longest, e.inSec); }
+        if (e.type === 'hit' && e.id === 'h' && !/serve/.test(e.shot)) { hits++; smashes += /smash|kill/.test(e.shot); }
+      }
+    }
+    assert.ok(smashes / hits > (sport === 'badminton' ? 0.5 : 0.2), `${sport}: ${smashes} smashes in ${hits} hits`);
+    assert.ok(longest < 3.9, `${sport}: waited ${longest}`);
+    assert.ok(worst < 0.06, `${sport}: the cue was ${worst} s off`);
+  }
+});

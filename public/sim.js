@@ -3,7 +3,9 @@
 // x runs across the court, y up, z along it; the net is z = 0.
 // Team 0 defends z > 0 (side +1), team 1 defends z < 0 (side -1).
 const DT = 1 / 120, G = 9.81;
-const HUMAN = 1.12; // people get slightly quicker feet than computer players
+const EASE = 0.25; // game time spent easing out of a hurried stretch
+export const SMASH = 0.4; // how hard a swing must be to count as a smash
+const HUMAN = 1.15; // people get slightly quicker feet than computer players
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const LEVELS = {
@@ -19,7 +21,7 @@ export const LEVELS = {
 export const COURTS = {
   badminton: {
     halfL: 6.7, halfW: 3.05, singleW: 2.59, short: 1.98, longD: 5.94, net: 1.55, surface: 0, drag: G / 46.2, bounce: null,
-    pace: 0.56, window: 0.17, reach: 1.9, chest: 1.4, run: [4.6, 4.2, 3.7], home: 3.7, stand: [0.35, 0.5], jumpTo: 2.85,
+    pace: 0.53, window: 0.19, reach: 2, chest: 1.4, run: [4.6, 4.2, 3.7], home: 3.7, stand: [0.35, 0.5], jumpTo: 2.85,
     likes: y => Math.min(y, 2.35), low: 0.3, high: 2.5,
     shots: {
       smash: { startDeg: -27, margin: 0.06, depth: 4.4, max: 62 }, 'jump smash': { startDeg: -32, margin: 0.06, depth: 3.9, max: 68 },
@@ -120,13 +122,13 @@ export class Match {
     this.sport = sport;
     this.c = COURTS[sport];
     const l = LEVELS[level] ?? LEVELS.normal;
-    this.level = { pace: l.pace * this.c.pace, window: this.c.window * l.window, botMiss: l.botMiss };
+    this.level = { base: l.pace * this.c.pace, pace: l.pace * this.c.pace, window: this.c.window * l.window, botMiss: l.botMiss };
     this.target = target;
     this.cap = target + Math.ceil(target * 0.4);
     this.rng = rng;
     this.teams = teams.map((list, t) => list.map((p, i) => ({
       id: p.id, name: p.name, look: p.look, bot: !!p.bot, team: t, index: i, side: t ? -1 : 1,
-      x: 0, y: 0, z: 0, vx: 0, vz: 0, toX: 0, toZ: 0, swing: null, coolUntil: 0, frozenUntil: 0, lag: 0, botAt: null, jumpAt: -9,
+      x: 0, y: 0, z: 0, vx: 0, vz: 0, toX: 0, toZ: 0, swing: null, coolUntil: 0, frozenUntil: 0, lag: 0, botAt: null, jumpAt: -9, jumpFor: 0.4,
     })));
     this.players = this.teams.flat();
     this.score = [0, 0];
@@ -147,6 +149,34 @@ export class Match {
   takeEvents() { return this.events.splice(0); }
   player(id) { return this.players.find(p => p.id === id); }
   width(team) { return this.teams[team].length > 1 ? this.c.halfW : this.c.singleW; }
+
+  /** People get slow motion when it matters: facing a smash, or lining one up. Lasts until the next hit. */
+  setPace(p, incoming, high) {
+    this.rush = null;
+    this.level.pace = this.level.base * (!p || p.bot ? 1 : /smash|spike|kill|power|jump serve/.test(incoming) ? (this.sport === 'volleyball' ? 0.42 : 0.55) : high ? 0.8 : 1);
+  }
+
+  /** Jump so that the top of the jump is at time `at`. A jump lasts 0.8 real seconds at any pace. */
+  /** High balls hang for seconds: play that part faster, then ease into normal speed with enough time left to get ready. */
+  hurry(at) {
+    if (this.sport !== 'badminton' && this.sport !== 'tennis') return;
+    const slow = this.level.pace, fast = this.level.base * 1.7, end = at - 1.3 * slow;
+    if (end - EASE > this.t) this.rush = { fast, from: end - EASE, end };
+  }
+  /** How fast the game runs at moment t. */
+  rate(t = this.t) {
+    const r = this.rush, slow = this.level.pace;
+    return !r || t >= r.end ? slow : t <= r.from ? r.fast : r.fast + (slow - r.fast) * (t - r.from) / EASE;
+  }
+  /** Real seconds from now until the game reaches moment `at`. */
+  secondsTo(at) {
+    const r = this.rush, slow = this.level.pace;
+    if (!r || this.t >= r.end) return (at - this.t) / slow;
+    const now = this.rate(), ease = Math.log(now / slow) * EASE / (r.fast - slow);
+    return Math.max(0, r.from - this.t) / r.fast + ease + (at - r.end) / slow;
+  }
+
+  leap(p, at) { p.jumpFor = 0.8 * this.level.pace; p.jumpAt = at - p.jumpFor * 0.5; }
 
   /** One-way delay, in seconds, between a player's phone and the game. */
   setLag(id, seconds) { const p = this.player(id); if (p) p.lag = clamp(+seconds || 0, 0, 0.35); }
@@ -233,7 +263,7 @@ export class Match {
       Object.assign(this.shuttle, { y: 2.65, x: p.x + side * 0.2, z: p.z - side * 0.5 });
       name = hard ? (Math.abs(s.aim) > 0.5 ? 'wide serve' : 'power serve') : 'kick serve'; depth = hard ? 5.7 : 5.1; spec = { startDeg: hard ? -8 : 7, margin: hard ? 0.08 : 0.3, max: 52 };
     } else {
-      Object.assign(this.shuttle, { y: hard ? 2.75 : 2.3, x: p.x + side * 0.15, z: p.z - side * 0.45 }); if (hard) p.jumpAt = this.t - 0.25;
+      Object.assign(this.shuttle, { y: hard ? 2.75 : 2.3, x: p.x + side * 0.15, z: p.z - side * 0.45 }); if (hard) this.leap(p, this.t);
       name = hard ? 'jump serve' : 'float serve'; depth = hard ? 6.6 : 5.4; spec = { startDeg: hard ? 4 : 22, margin: 0.15 };
     }
     let x;
@@ -269,7 +299,7 @@ export class Match {
     const big = /smash|spike|kill/.test(shot);
     if (big && kmh > this.stats.fastest) { this.stats.fastest = kmh; this.stats.fastestBy = p.name; }
     for (const q of this.players) q.swing = null;
-    this.emit('hit', { id: p.id, shot, kmh, quality, big, aim: s.aim, power: s.power, x: this.shuttle.x, y: this.shuttle.y, z: this.shuttle.z });
+    const off = s.off ?? 0; this.emit('hit', { id: p.id, shot, kmh, quality, big, why: quality > 0.8 || isServe(shot) ? '' : off < 0 ? 'a bit early' : 'a bit late', aim: s.aim, power: s.power, x: this.shuttle.x, y: this.shuttle.y, z: this.shuttle.z });
     this.goHome(p.team, passing ? p : null);
     this.planReceive(passing ? p.team : 1 - p.team, shot);
   }
@@ -283,7 +313,7 @@ export class Match {
 
   /** Work out where the ball will go, who should take it, and the ideal moment. */
   planReceive(team, shot) {
-    this.plan = null;
+    this.plan = null; this.setPace(null);
     const c = this.c, side = team ? -1 : 1, s = { ...this.shuttle }, path = [];
     let t = 0, bounces = 0, first = null, next = this.nextV, hitNet = false;
     while (t < 8) {
@@ -312,7 +342,7 @@ export class Match {
       if (!b.ok || b.z * side < 0.2 || b.y < c.low || b.y > top || (pass && b.vy > 0)) continue;
       const x = b.x - side * c.stand[0], z = Math.max(c.minZ ?? 0.35, b.z * side + c.stand[1]) * side;
       const late = Math.max(0, Math.hypot(x - p.x, z - p.z) - speed * (p.bot ? 1 : HUMAN) * Math.max(0, b.t - react));
-      const likes = attack ? b.y * 2 : pass ? -Math.abs(b.y - 2.1) : top > c.high && b.y > c.high ? c.likes(c.high) + (b.y - c.high) * 0.8 : c.likes(b.y);
+      const likes = attack ? b.y * 2 : pass ? -Math.abs(b.y - 2.1) : top > c.high && b.y > c.high ? c.likes(c.high) + (b.y - c.high) * 0.8 : c.likes(b.y) + (!p.bot && this.sport === 'badminton' && b.y > 1.85 && Math.abs(b.z) > 1.6 ? 0.7 : 0) + (!p.bot && this.sport === 'tennis' && b.y > 1.6 && /lob/.test(shot) ? 1.2 : 0); // people get smash chances whenever the shuttle allows it
       const value = likes - b.t * 0.25 - late * 3 - Math.hypot(x - p.x, z - p.z) * (who.length > 1 ? 0.25 : 0.05);
       if (!best || value > best.value) best = { value, p, x, z, at: this.t + b.t, y: b.y, bx: b.x };
     }
@@ -320,10 +350,12 @@ export class Match {
     const { p } = best;
     p.frozenUntil = this.t + react;
     p.toX = best.x; p.toZ = best.z;
-    if (best.y > c.high) p.jumpAt = best.at - 0.3;
+    const chance = attack || (best.y > 1.9 && this.sport === 'badminton') || (best.y > 1.5 && this.sport === 'tennis');
+    this.setPace(p, shot, chance); this.hurry(best.at);
+    if (best.y > c.high) this.leap(p, best.at);
     // Which stroke the body should prepare: high, low, or to the player's left or right.
-    this.plan = { id: p.id, at: best.at, from: this.t, y: best.y, touch: this.touches, across: (best.bx - best.x) * side, attack };
-    this.emit('turn', { id: p.id, inSec: (best.at - this.t) / this.level.pace, touch: this.touches, high: best.y > 1.8, attack });
+    this.plan = { id: p.id, at: best.at, from: this.t, y: best.y, touch: this.touches, across: (best.bx - best.x) * side, attack, chance };
+    this.emit('turn', { id: p.id, inSec: this.secondsTo(best.at), touch: this.touches, high: best.y > 1.8, attack, chance, incoming: /smash|spike|kill/.test(shot) });
     if (p.bot) {
       const miss = (0.03 + this.stats.rally * 0.006 + (/smash|spike|kill/.test(shot) ? 0.16 : 0)) * this.level.botMiss * (pass ? 0.3 : 1);
       const leave = this.landing.out && this.rng() < 0.85;
@@ -343,25 +375,25 @@ export class Match {
 
   /** Which shot a swing produces, given where the ball is. */
   chooseShot(p, s, b) {
-    const hard = s.power > 0.52, soft = s.power < 0.28, { kind } = s, air = this.t - p.jumpAt < 0.6;
+    const hard = s.power > SMASH, soft = s.power < 0.2, { kind } = s, air = this.t > p.jumpAt && this.t < p.jumpAt + p.jumpFor;
     const incoming = /smash|spike|kill|power/.test(this.lastShot);
     if (this.sport === 'badminton') {
       if (kind === 'over') {
         if (b.y > 1.6 && Math.abs(b.z) < 2.1) return 'net kill';
         if (b.y < 1.65) return hard ? 'drive' : 'push';
-        return hard ? (air || s.power > 0.85 ? 'jump smash' : 'smash') : s.power > 0.42 ? 'half smash' : soft ? 'drop' : 'clear';
+        return hard ? (air || s.power > 0.75 ? 'jump smash' : 'smash') : s.power > 0.32 ? 'half smash' : soft ? 'drop' : 'clear';
       }
-      if (kind === 'flat') return incoming && !hard ? 'block' : b.y > 2 ? (hard ? 'half smash' : 'attacking clear') : hard ? 'drive' : 'push';
+      if (kind === 'flat') return incoming && !hard ? 'block' : b.y > 1.9 ? (hard ? 'smash' : 'attacking clear') : hard ? 'drive' : 'push';
       return incoming && !hard ? 'block' : s.power > 0.34 ? (b.y > 1.9 ? 'clear' : 'lift') : Math.abs(b.z) < 3.4 ? 'net shot' : 'push';
     }
     if (this.sport === 'table') {
       if (kind === 'over') return hard ? 'smash' : soft ? 'drop shot' : 'chop';
-      if (kind === 'flat') return incoming && !hard ? 'block' : 'drive';
+      if (kind === 'flat') return incoming && !hard ? 'block' : s.power > 0.8 ? 'smash' : 'drive';
       return s.power > 0.85 ? 'lob' : soft ? 'drop shot' : 'topspin loop';
     }
     if (this.sport === 'tennis') {
       if (kind === 'over') return b.y > 1.5 && hard ? 'smash' : soft ? 'drop shot' : 'slice';
-      if (kind === 'flat') return incoming && soft ? 'block' : hard ? 'flat drive' : 'topspin drive';
+      if (kind === 'flat') return b.y > 1.7 && hard ? 'smash' : incoming && soft ? 'block' : hard ? 'flat drive' : 'topspin drive';
       return s.power > 0.8 ? 'lob' : soft ? 'drop shot' : 'topspin drive';
     }
     const last = this.touches >= 2;
@@ -373,7 +405,7 @@ export class Match {
   tryHit(p) {
     const s = p.swing, b = this.shuttle, c = this.c;
     if (!s) return;
-    if (this.t - s.t > 0.36 * Math.sqrt(this.level.pace)) { p.swing = null; this.emit('miss', { id: p.id }); return; }
+    if (this.t - s.t > 0.36 * Math.sqrt(this.level.pace)) { p.swing = null; this.emit('miss', { id: p.id, why: this.plan?.id === p.id && this.t < this.plan.at ? 'Too early' : 'Out of reach' }); return; }
     if (this.touchedNet || (this.lastHitter.team === p.team && (!this.touches || (p === this.lastHitter && this.teams[p.team].length > 1)))) return;
     if (c.bounce && this.bounces !== 1) return;
     if (this.touches && b.vy > 0) return; // let your own pass rise first
@@ -387,14 +419,15 @@ export class Match {
 
     // People see the screen, swing, and their phone reports it a moment later.
     const lag = p.bot ? 0 : (0.1 + p.lag) * this.level.pace + (s.ago ?? 0);
-    const err = this.plan ? Math.abs(s.t - lag - this.plan.at) : 0.2;
+    s.off = this.plan ? s.t - lag - this.plan.at : -0.2; const err = Math.abs(s.off);
     // Smashes and long rallies demand better timing.
     const window = this.level.window * (1 - 0.6 * this.fatigue) * (/smash|spike/.test(this.lastShot) ? 0.65 : 1);
     const quality = clamp(1 - Math.max(0, err - 0.22 * this.level.window) / window, 0.08, 1);
 
+    if (quality < 0.4) { s.power = Math.min(s.power, 0.3); } // no smash without timing
     const shot = this.chooseShot(p, s, b), spec = c.shots[shot], size = c.halfL / 6.7;
     if (spec.own) {
-      const wild = 0.15 + (1 - quality) * 1.5, mate = this.teams[p.team].find(q => q !== p);
+      const wild = 0.15 + (1 - quality) * (quality < 0.4 ? 3.4 : 1.5), mate = this.teams[p.team].find(q => q !== p);
       const to = { x: clamp((mate ? (mate.x + b.x) / 2 : b.x * 0.6) + p.side * s.aim * 1.6 + this.gauss() * wild, -3.4, 3.4), z: p.side * Math.max(0.6, spec.own + this.gauss() * wild * 0.6) };
       const rise = { dig: 4.4, set: 4.6 }[shot], vy = Math.sqrt(2 * G * Math.max(0.6, rise - b.y)) * 1.06, time = vy / G + Math.sqrt(2 * (rise - 0.1) / G);
       return this.launch(p, { vx: (to.x - b.x) / time * 1.12, vy, vz: (to.z - b.z) / time * 1.12 }, shot, quality, s);
@@ -405,7 +438,7 @@ export class Match {
       z: -p.side * Math.max(0.3 * size, spec.depth + (/smash|spike/.test(shot) ? s.power * 0.6 * size : 0) + this.gauss() * wild * 0.8),
     };
     const v = solveShot(b, to, spec, c);
-    if (quality < 0.4 && this.rng() < 0.5) { v.vx *= 0.5; v.vy *= 0.5; v.vz *= 0.5; } // mistimed: into the net
+    if (quality < 0.4 && this.rng() < 0.75 - quality) { v.vx *= 0.5; v.vy *= 0.5; v.vz *= 0.5; } // mistimed: into the net
     this.launch(p, v, shot, quality, s);
   }
 
@@ -413,7 +446,7 @@ export class Match {
     this.score[team]++;
     this.state = 'point';
     this.stateT = 0;
-    this.plan = null;
+    this.plan = null; this.setPace(null);
     for (const p of this.players) { p.swing = null; p.botAt = null; p.toX = p.x; p.toZ = p.z; }
     if (team === this.serving) { if (this.teams[team].length > 1) this.right[team] = 1 - this.right[team]; }
     else this.serving = team;
@@ -426,6 +459,9 @@ export class Match {
   botSwing(p) {
     const high = this.shuttle.y > 1.7, r = this.rng(), aim = this.rng() * 1.4 - 0.7, table = this.sport === 'table';
     if (this.sport === 'volleyball') return this.touches < 2 ? { kind: 'under', aim: aim * 0.4, power: 0.4 } : { kind: 'over', aim, power: r < 0.65 ? 0.85 : r < 0.85 ? 0.4 : 0.15 };
+    // Against people the computer often sends the ball up high: a smash is the best part of the game, so there must be balls to smash.
+    const feed = this.teams[1 - p.team].some(q => !q.bot) && this.rng() < Math.min(0.8, 0.25 + 0.3 * this.level.botMiss) * (table ? 0 : this.sport === 'tennis' ? 0.55 : 1);
+    if (feed) return this.sport === 'badminton' && this.shuttle.y > 1.65 && Math.abs(this.shuttle.z) >= 2.1 ? { kind: 'over', aim, power: 0.26 } : { kind: 'under', aim, power: this.sport === 'tennis' ? 0.95 : 0.7 };
     if (this.sport !== 'badminton') return r < 0.5 ? { kind: 'under', aim, power: 0.5 } : r < 0.8 ? { kind: 'flat', aim, power: 0.4 + this.rng() * 0.4 } : { kind: 'over', aim, power: table && r > 0.92 ? 0.8 : r > 0.95 ? 0.15 : 0.4 };
     return high ? { kind: 'over', aim, power: r < 0.3 ? 0.6 + this.rng() * 0.35 : r < 0.75 ? 0.36 : 0.15 } : { kind: r < 0.25 ? 'flat' : 'under', aim, power: this.rng() < 0.62 ? 0.7 : 0.15 };
   }
@@ -441,8 +477,8 @@ export class Match {
       p.vx += ((d > 0.01 ? dx / d * want : 0) - p.vx) * k;
       p.vz += ((d > 0.01 ? dz / d * want : 0) - p.vz) * k;
       p.x += p.vx * DT; p.z += p.vz * DT;
-      const j = (this.t - p.jumpAt) / 0.6; // leaves the floor, peaks as it meets the ball
-      p.y = j > 0 && j < 1 ? 0.55 * 4 * j * (1 - j) : 0;
+      const j = (this.t - p.jumpAt) / p.jumpFor; // leaves the floor, peaks as it meets the ball
+      p.y = j > 0 && j < 1 ? 0.72 * 4 * j * (1 - j) : 0;
     }
     if (this.state === 'serve') {
       this.holdShuttle();
@@ -497,7 +533,7 @@ export class Match {
   }
 
   update(realDt) {
-    this.acc += Math.min(realDt, 0.1) * this.level.pace;
+    this.acc += Math.min(realDt, 0.1) * this.rate();
     while (this.acc >= DT && this.state !== 'over') { this.acc -= DT; this.substep(); }
     if (this.state === 'over') this.acc = 0;
   }

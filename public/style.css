@@ -66,3 +66,17 @@ h1 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1; letter-spacing: -.01em
 #overlay h2 { font-size: 46px; line-height: 1.05; } #overlay p { font-size: 20px; white-space: pre-line; }
 #offline { position: fixed; bottom: 0; width: 100%; background: #b3301f; text-align: center; padding: 10px; }
 @media (max-width: 900px) { .side { min-width: 0; } .side span { max-width: 26vw; font-size: 17px; } #lobby { align-content: flex-start; } #games { grid-template-columns: 1fr 1fr; } }
+
+#teach { position: fixed; left: 4vw; top: 50%; transform: translateY(-50%); width: min(470px, 92vw); max-height: 96vh; overflow: auto; background: #0d3b34f2; border-radius: 14px; padding: 26px 30px; display: grid; gap: 12px; }
+#teachStep { color: var(--yellow); font-size: 18px; } #teach h2 { font-size: 38px; line-height: 1.05; } #teachText { font-size: 20px; min-height: 4.2em; }
+#teachWho { list-style: none; display: grid; gap: 8px; } #teachWho li { display: grid; grid-template-columns: 1fr 130px 92px; gap: 12px; align-items: center; background: #ffffff17; border-radius: 8px; padding: 8px 12px; font-size: 18px; }
+#teachWho li.done { background: #2fa36b; } #teachWho em { font-style: normal; font-size: 16px; text-align: right; }
+.meter { position: relative; height: 14px; background: #0006; border-radius: 7px; overflow: hidden; } .meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: #fff; } .meter i.hot { background: var(--yellow); } .meter b { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--yellow); }
+#wake { position: fixed; right: 20px; top: 18px; background: var(--yellow); color: #15251f; font-weight: 700; z-index: 5; }
+#power { position: absolute; bottom: 74px; left: 50%; width: min(520px, 60vw); height: 28px; margin-left: calc(min(520px, 60vw) / -2); background: #0d3b34e6; border-radius: 14px; overflow: hidden; border: 4px solid #0d3b34; }
+#power i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #7fd08c, #f6d743 70%, #ee4a35 92%); } #power b { position: absolute; left: 85%; top: 0; bottom: 0; width: 3px; background: #fff; }
+#bars { position: absolute; top: 122px; left: 50%; transform: translateX(-50%); width: min(900px, 90vw); display: grid; grid-template-columns: 1fr 76px 1fr; gap: 14px; align-items: start; }
+#bars div { background: #0d3b34e6; padding: 6px; } #bars div:last-child { transform: scaleX(-1); } #bars div:last-child span { transform: scaleX(-1); display: block; text-align: right; } #bars span { font-size: 18px; } #bars u { display: block; height: 20px; background: #0007; } #bars u + u { height: 7px; margin-top: 4px; }
+#bars u i { display: block; height: 100%; transform-origin: right; background: #ee4a35; } #bars u + u i { background: #58c7ff; } #bars time { font-size: 40px; font-weight: 700; text-align: center; line-height: 1; padding-top: 8px; text-shadow: 0 2px 8px #000c; font-variant-numeric: tabular-nums; }
+@media (max-height: 860px) { #setup { gap: 10px; padding: 16px 22px; } #games button { padding: 7px 10px; } .team ul { min-height: 0; } h1 { font-size: 34px; } }
+@media (max-height: 700px) { #teach .ges { height: 120px; zoom: .7; } }

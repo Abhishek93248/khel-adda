@@ -1,9 +1,9 @@
 // Every-player-for-themselves sports: hurdles, gully cricket and penalty shoot-out.
 // No DOM and no rendering. Metres, seconds, real time. Players running "up" the field face -z (side +1).
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const G = 9.81;
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const G = 9.81;
 
-class Contest {
+export class Contest {
   constructor({ players, level = 'normal', rng = Math.random }) {
     this.rng = rng;
     this.level = { easy: 1.35, normal: 1, pro: 0.72 }[level] ?? 1; // bigger is more forgiving
@@ -36,6 +36,10 @@ class Contest {
     this.emit('over', { ids: this.winners.map(p => p.id) });
   }
   swing() { return false; } run() {} jump() {}
+  /** Where the phone points: x -1 left to 1 right, y -1 down to 1 up, roll -1 to 1 (wrist tilt). */
+  aim(id, x, y, roll = 0) { const p = this.player(id); if (p && !p.bot) { const k = 0.35; p.px = (p.px ?? 0) + (clamp(x, -1, 1) - (p.px ?? 0)) * k; p.py = (p.py ?? 0) + (clamp(y, -1, 1) - (p.py ?? 0)) * k; p.roll = (p.roll ?? 0) + (clamp(roll, -1, 1) - (p.roll ?? 0)) * k; } }
+  /** Finger pressed on or lifted off the phone screen. */
+  hold() {}
   update(dt) { dt = Math.min(dt, 0.1); const n = Math.ceil(dt / 0.017); for (let i = 0; i < n; i++) { this.t += dt / n; this.stateT += dt / n; if (this.state !== 'over') this.step(dt / n); } }
   board() { return this.players.map(p => ({ team: p.index, name: p.name, score: p.points, active: this.active?.includes(p) })); }
 }
@@ -106,6 +110,7 @@ export class Hurdles extends Contest {
 /* ---------- gully cricket ---------- */
 export const PITCH = { bat: 8.9, bowl: -8.6, crease: 9.9, radius: 40, stump: 0.72 };
 const FIELD = [[-15, -20, 'Chintu'], [16, -18, 'Bunty'], [-26, 2, 'Pappu'], [25, 4, 'Guddu'], [-7, -34, 'Raju'], [15, 24, 'Munna'], [0, 13.6, 'Keeper']];
+const RUNUP = -18.5, RUN_SPEED = 7.4;
 export class Cricket extends Contest {
   constructor(o) {
     super(o);
@@ -122,9 +127,9 @@ export class Cricket extends Contest {
     this.batter = this.players[this.innings]; this.bowler = this.players[(this.innings + 1) % n];
     this.balls = 0; this.wickets = 0;
     for (const p of this.players) {
-      p.anim = null; p.y = 0; p.prop = p === this.batter ? 'bat' : null;
+      p.anim = null; p.y = 0; p.prop = p === this.batter ? 'bat' : null; p.wear = p === this.batter ? ['helmet', 'pads'] : [];
       if (p === this.batter) Object.assign(p, { x: -0.42, z: PITCH.bat, side: 1 });
-      else if (p === this.bowler) Object.assign(p, { x: 0.35, z: -16, side: -1 });
+      else if (p === this.bowler) Object.assign(p, { x: 0.35, z: RUNUP, side: -1 });
       else Object.assign(p, { x: 21 * (p.index % 2 ? 1 : -1), z: -7 + p.index * 4, side: -1 });
     }
     this.active = [this.batter];
@@ -132,44 +137,47 @@ export class Cricket extends Contest {
     this.nextBall();
   }
   nextBall() {
-    this.go('wait'); this.pending = null; this.delivery = null; this.shot = null; this.result = null; this.shotTaken = false; this.runs = 0;
+    this.go('wait'); this.pending = null; this.delivery = null; this.shot = null; this.result = null; this.shotTaken = false; this.runs = 0; this.spot = null; this.cue = null;
     Object.assign(this.batter, { x: -0.42, z: PITCH.bat, vx: 0, vz: 0, anim: { name: 'stance', at: this.t, hold: true } });
     this.bowler.anim = null; this.keeperBall = false;
     this.emit('ready', { id: this.bowler.id });
   }
   task(id) {
-    if (this.batter.id === id) return { title: 'You are batting', hint: 'Swing as the ball reaches you. Down = drive, across = pull or cut, up = big six.', act: false };
-    if (this.bowler.id === id) return this.state === 'wait' ? { title: 'Bowl!', hint: 'Swing down hard = fast, gently = slower ball. Across = spin. Up = yorker.', act: true } : { title: 'Bowling', hint: '' };
+    if (this.batter.id === id) return { title: 'You are batting', hint: 'Swing when the ring closes. Down = drive, sideways = pull or cut, up = big six.', act: false };
+    if (this.bowler.id === id) return this.state === 'wait' ? { title: 'Point, then tap', hint: 'Point your phone to move the target on the pitch. Tap the screen to start your run-up.', act: true, mode: 'aim' } : this.state === 'runup' ? { title: 'Swing to bowl!', hint: 'Swing over your shoulder as you reach the line. Harder is faster, sideways spins it.' } : { title: 'Bowling', hint: '' };
     return { title: 'Fielding', hint: `${this.batter.name} is batting.` };
   }
   swing(id, s) {
     s = { kind: s.kind, power: clamp(+s.power || 0, 0, 1), aim: clamp(+s.aim || 0, -1, 1), t: this.t, ago: clamp(+s.ago / 1000 || 0, 0, 0.25) };
-    if (id === this.bowler.id && this.state === 'wait' && this.stateT > 0.6) { this.pending = s; this.go('runup'); return true; }
+    if (id === this.bowler.id && this.state === 'runup' && !this.pending && this.t > this.releaseAt - 0.5) { this.pending = s; return true; }
     if (id === this.batter.id && this.state === 'flight' && !this.shotTaken) { if (s.ago && this.delivery.at - this.t + s.ago > 0.3) return false; /* only a backlift */ this.shotTaken = true; this.tryBat(s); return true; }
     return false;
   }
+  hold(id, on) { if (id !== this.bowler.id || this.state !== 'wait' || this.stateT < 0.5) return; if (on) this.pressed = true; else if (this.pressed) { this.pressed = false; this.startRun(); } } // a tap; dragging can still aim
+  startRun() { this.go('runup'); this.pending = null; this.releaseAt = this.t + (PITCH.bowl - RUNUP) / RUN_SPEED; this.act(this.bowler, 'bowl', this.releaseAt); this.cue = { id: this.bowler.id, at: this.releaseAt }; this.emit('turn', { id: this.bowler.id, inSec: this.releaseAt - this.t }); this.emit('runup', { id: this.bowler.id }); }
   release() {
-    const s = this.pending, b = this.ball, slow = this.level;
-    const kind = s.kind === 'flat' ? 'spin' : s.kind === 'under' ? 'yorker' : s.power > 0.55 ? 'fast ball' : 'slower ball';
-    const speed = { spin: 14, yorker: 19, 'fast ball': 18 + s.power * 5, 'slower ball': 13 }[kind] / Math.sqrt(slow);
-    Object.assign(b, { x: this.bowler.x - 0.2, y: 2.1, z: PITCH.bowl + 0.5 });
-    const pitchZ = { spin: 5.2, yorker: 8.2, 'fast ball': 4.2, 'slower ball': 5.6 }[kind];
-    const line = clamp(s.aim * 0.3 + this.gauss() * 0.13, -0.5, 0.5); // where it passes the stumps
-    const time = (pitchZ - b.z) / speed, turn = kind === 'spin' ? (s.aim || 0.5) * 0.45 : 0, px = line - turn;
-    b.vx = (px - b.x) / time; b.vz = speed; b.vy = (0.04 - b.y + 0.5 * G * time * time) / time;
-    const after = speed * 0.88, t2 = (PITCH.bat - 0.55 - pitchZ) / after, up = { spin: 3.1, yorker: 0.9, 'fast ball': 3.6, 'slower ball': 3.2 }[kind];
-    this.delivery = { kind, bounced: false, at: this.t + time + t2, after, up, vx: turn / Math.max(0.12, (PITCH.crease - pitchZ) / after), kmh: Math.round(speed * 5.4), line };
+    const p = this.bowler, s = this.pending ?? { kind: 'over', power: 0.35, aim: 0, t: this.releaseAt, weak: true }, b = this.ball;
+    const err = p.bot ? this.gauss() * 0.08 : Math.abs(s.t - (s.ago ?? 0) - 0.1 - p.lag - this.releaseAt), q = s.weak ? 0.45 : clamp(1.15 - Math.abs(err) / (0.3 * this.level), 0.15, 1);
+    const spin = s.kind === 'flat' ? (s.aim || 0.5) : 0, spot = { x: this.spot.x + this.gauss() * 0.4 * (1 - q), z: clamp(this.spot.z + this.gauss() * 2 * (1 - q), 2.4, 8.6) };
+    const speed = (spin ? 12 + s.power * 3 : 12.5 + 8.5 * s.power) * (0.8 + 0.2 * q) / Math.sqrt(this.level) * (this.batter.bot ? 1 : 0.86);
+    const kind = spin ? 'spin' : spot.z > 7.4 ? 'yorker' : s.power > 0.5 ? 'fast ball' : 'slower ball';
+    Object.assign(b, { x: p.x - 0.2, y: 2.1, z: PITCH.bowl + 0.5 });
+    const time = (spot.z - b.z) / speed; b.vx = (spot.x - b.x) / time; b.vz = speed; b.vy = (0.04 - b.y + 0.5 * G * time * time) / time;
+    const after = speed * 0.88, t2 = (PITCH.bat - 0.55 - spot.z) / after, up = clamp(3.7 - (spot.z - 4) * 0.62, 0.9, 3.8), toStumps = (PITCH.crease - spot.z) / after;
+    const line = clamp(spot.x + b.vx * 0.88 * toStumps + spin * 0.55, -0.7, 0.7);
+    this.delivery = { kind, bounced: false, at: this.t + time + t2, after, up, vx: (line - spot.x) / Math.max(0.08, toStumps), kmh: Math.round(speed * 6), line, spot };
+    this.cue = { id: this.batter.id, at: this.delivery.at };
     this.go('flight');
     this.emit('delivery', { id: this.bowler.id, ball: kind, kmh: this.delivery.kmh });
     this.emit('turn', { id: this.batter.id, inSec: this.delivery.at - this.t });
-    if (this.batter.bot) this.botAt = this.rng() < 0.08 ? null : this.delivery.at + this.gauss() * 0.1; 
+    if (this.batter.bot) this.botAt = this.rng() < 0.08 ? null : this.delivery.at + this.gauss() * 0.13;
   }
   tryBat(s) {
-    const p = this.batter, lag = p.bot ? 0 : 0.1 + p.lag + s.ago, err = Math.abs(s.t - lag - this.delivery.at), window = 0.2 * this.level;
+    const p = this.batter, lag = p.bot ? 0 : 0.1 + p.lag + s.ago, off = s.t - lag - this.delivery.at, err = Math.abs(off), window = 0.27 * this.level;
     this.act(p, s.kind === 'under' ? 'loft' : s.kind === 'flat' ? (s.aim < 0 ? 'pull' : 'cut') : 'drive', this.t + 0.1);
     this.emit('swing', { id: p.id, kind: s.kind, power: s.power });
-    if (err > window * 1.5) { this.emit('miss', { id: p.id }); return; }
-    s.quality = clamp(1 - Math.max(0, err - 0.05) / window, 0, 1);
+    if (err > window * 1.5) { this.emit('miss', { id: p.id, why: off < 0 ? 'Too early' : 'Too late' }); return; }
+    s.off = off; s.quality = clamp(1 - Math.max(0, err - 0.07) / window, 0, 1);
     this.shot = s; this.hitAt = Math.max(this.t + 0.02, Math.min(this.delivery.at, this.t + 0.16));
   }
   hit() {
@@ -182,8 +190,8 @@ export class Cricket extends Contest {
     Object.assign(b, { vx: Math.sin(angle) * Math.cos(a) * v, vz: -Math.cos(angle) * Math.cos(a) * v, vy: Math.sin(a) * v });
     const side = s.aim < -0.35 ? 'leg side' : s.aim > 0.35 ? 'off side' : 'straight';
     const shot = edge ? 'edge' : `${{ under: 'lofted drive', flat: s.aim < 0 ? 'pull' : 'cut', over: 'drive' }[s.kind]}, ${side}`;
-    this.emit('hit', { id: p.id, shot, kmh: Math.round(v * 5), quality: q, big: v > 21, x: b.x, y: b.y, z: b.z });
-    this.field();
+    this.emit('hit', { id: p.id, shot, kmh: Math.round(v * 5), quality: q, big: v > 21, why: q > 0.8 ? '' : s.off < 0 ? 'a bit early' : 'a bit late', x: b.x, y: b.y, z: b.z });
+    this.cue = null; this.field();
     this.go('play');
   }
   move(b, dt) { b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < 0.04 && b.vy < 0) { b.y = 0.04; b.vy = b.vy < -1 ? -b.vy * 0.45 : 0; b.vx *= 0.9; b.vz *= 0.9; b.down = true; } if (b.y <= 0.05) { b.vx *= 1 - dt * 0.42; b.vz *= 1 - dt * 0.42; } }
@@ -217,15 +225,14 @@ export class Cricket extends Contest {
       if (Math.hypot(m.vx, m.vz) < 0.3) m.face = Math.atan2(b.x - m.x, m.z - b.z); // watch the ball
     }
     if (this.state === 'wait') {
-      this.walk(bowl, 0.35, -16, dt, 5); bowl.face = undefined;
+      this.walk(bowl, 0.35, RUNUP, dt, 6); bowl.face = undefined; this.cue = null;
       Object.assign(b, { x: bowl.x - 0.2, y: 1.05, z: bowl.z + 0.3 });
-      if (bowl.bot && this.stateT > 1.6) this.swing(bowl.id, { kind: ['over', 'over', 'flat', 'under'][Math.floor(this.rng() * 4)], power: this.rng(), aim: this.gauss() * 0.8 });
-      else if (this.stateT > 12) this.swing(bowl.id, { kind: 'over', power: 0.4, aim: 0 });
+      if (bowl.bot) { this.spot ??= { x: this.gauss() * 0.25, z: 4 + this.rng() * 4.4 }; if (this.stateT > 1.6) { this.startRun(); this.pending = { kind: this.rng() < 0.3 ? 'flat' : 'over', power: this.rng(), aim: this.gauss() * 0.8, t: this.releaseAt }; } }
+      else { this.spot = { x: (bowl.px ?? 0) * -0.55, z: 5.6 + (bowl.py ?? 0) * -3 }; if (this.stateT > 14) this.startRun(); } // seen from behind the batter, left on the phone is left on screen
     } else if (this.state === 'runup') {
-      const v = 8.2; bowl.vz = v; bowl.vx = 0; bowl.z = Math.min(PITCH.bowl, bowl.z + v * dt);
+      bowl.vz = RUN_SPEED; bowl.vx = 0; bowl.z = Math.min(PITCH.bowl, bowl.z + RUN_SPEED * dt); if (bowl.z >= PITCH.bowl) bowl.vz = 1;
       Object.assign(b, { x: bowl.x - 0.24, y: 1.2, z: bowl.z });
-      if (bowl.anim?.name !== 'bowl' && bowl.z > PITCH.bowl - 2.1) this.act(bowl, 'bowl', this.t + 0.26);
-      if (bowl.z >= PITCH.bowl) this.release();
+      if (this.t >= this.releaseAt && (this.pending || this.t > this.releaseAt + 0.16 + bowl.lag)) this.release(); // give a distant phone a moment
     } else if (this.state === 'flight') {
       const d = this.delivery;
       bowl.vz *= 1 - dt * 4; bowl.z += bowl.vz * dt;
@@ -267,14 +274,18 @@ export class Cricket extends Contest {
   summary() { return `Sixes: ${this.stats.six}, fours: ${this.stats.four}${this.stats.longest ? `\nBiggest six: ${this.stats.by}, ${this.stats.longest} m` : ''}`; }
 }
 
-/* ---------- penalties ---------- */
+/* ---------- free kicks ---------- */
 export const GOAL = { z: -11, w: 3.66, h: 2.44 };
+// Where each round's ball lies (sideways, metres from goal) and how many defenders stand in the wall.
+const SPOTS = [[0, 12, 0], [-2.5, 17, 3], [3.5, 17, 3], [-6, 16, 4], [5.5, 19, 4], [0, 21, 5], [-4, 19, 5]], GAP = 6.5;
+export const swell = t => 1 - Math.abs(((t * 0.75) % 2) - 1); // power bar: fills, then empties again
 export class Penalties extends Contest {
   constructor(o) {
     super(o);
     this.rounds = { short: 3, normal: 5, long: 7 }[o.length] ?? 5;
     this.kick = 0;
     this.ball = { x: 0, y: 0.11, z: 0, vx: 0, vy: 0, vz: 0 };
+    this.extras = Array.from({ length: 5 }, (_, i) => ({ id: 'wall' + i, name: '', extra: true, wall: true, index: i, team: 9, side: -1, x: 0, y: 0, z: 0, vx: 0, vz: 0, bot: true, anim: null }));
     for (const p of this.players) { p.marks = []; p.saves = 0; }
     this.next();
   }
@@ -288,79 +299,86 @@ export class Penalties extends Contest {
     this.round = round + 1;
     this.shooter = this.players[this.kick % n]; this.keeper = this.players[(this.kick + 1) % n];
     this.active = [this.shooter];
-    for (const p of this.players) Object.assign(p, { y: 0, vx: 0, vz: 0, anim: null, prop: null });
-    Object.assign(this.shooter, { x: -0.9, z: 2.6, side: 1 }); Object.assign(this.keeper, { x: 0, z: GOAL.z + 0.35, side: -1, prop: 'gloves', anim: { name: 'keeper', at: this.t, hold: true } });
-    this.players.filter(p => p !== this.shooter && p !== this.keeper).forEach((p, i) => Object.assign(p, { x: 5.6 + i * 1.1, z: 1.5, side: 1 }));
-    Object.assign(this.ball, { x: 0, y: 0.11, z: 0, vx: 0, vy: 0, vz: 0 });
-    this.dive = null; this.shot = null; this.outcome = null;
+    const [sx, away, wall] = SPOTS[round % SPOTS.length], sz = GOAL.z + away; this.spot = { x: sx, z: sz };
+    // Unit vector from the ball to the goal centre, and the direction across it.
+    const d = Math.hypot(sx, away), fx = -sx / d, fz = -away / d; this.dir = { fx, fz, rx: -fz, rz: fx };
+    for (const p of this.players) Object.assign(p, { y: 0, vx: 0, vz: 0, anim: null, prop: null, wear: [], face: undefined });
+    Object.assign(this.shooter, { x: sx - fx * 2.6 - this.dir.rx * 0.9, z: sz - fz * 2.6 - this.dir.rz * 0.9, side: 1, face: Math.atan2(fx, -fz), px: 0, py: 0, roll: 0 });
+    Object.assign(this.keeper, { x: wall ? -Math.sign(sx) * 0.4 : 0, z: GOAL.z + 0.35, side: -1, wear: ['gloves'], anim: { name: 'keeper', at: this.t, hold: true } }); this.keepX = this.keeper.x;
+    this.players.filter(p => p !== this.shooter && p !== this.keeper).forEach((p, i) => Object.assign(p, { x: sx + (sx > 0 ? -1 : 1) * (4.6 + i * 1.1), z: sz + 1.5, side: 1 }));
+    // The wall covers the near half of the goal and leaves the far side to the keeper.
+    this.wall = wall ? { n: wall, x: sx + fx * GAP + (sx <= 0 ? -1 : 1) * 0.45, z: sz + fz * GAP, half: wall * 0.26 + 0.08, f: GAP / d } : null;
+    this.extras.forEach((e, i) => { e.hidden = i >= wall; if (e.hidden) return; const k = (i - (wall - 1) / 2) * 0.52; Object.assign(e, { x: this.wall.x + this.dir.rx * k, z: this.wall.z + this.dir.rz * k, y: 0, face: Math.atan2(-fx, fz), anim: { name: 'wall', at: this.t, hold: true } }); });
+    Object.assign(this.ball, { x: sx, y: 0.11, z: sz, vx: 0, vy: 0, vz: 0 });
+    this.dive = null; this.shot = null; this.outcome = null; this.charge = null; this.cue = null; this.jumpAt = null;
     this.go('aim');
     this.emit('ready', { id: this.shooter.id });
   }
   task(id) {
-    if (id === this.shooter?.id) return this.state === 'aim' ? { title: 'Shoot!', hint: 'Swing left or right to aim. Up = high, down = along the ground.', act: true } : { title: 'Shot taken', hint: '' };
-    if (id === this.keeper?.id) return { title: 'You are in goal', hint: 'When the kick is taken, swing left or right to dive.', act: false };
+    if (id === this.shooter?.id) return this.state === 'aim' ? { title: 'Point, hold, let go', hint: 'Point your phone at the goal. Hold the screen for power and let go to shoot. Tilt your wrist to curl it round the wall.', act: true, mode: 'aim', power: true } : { title: 'Shot taken', hint: '' };
+    if (id === this.keeper?.id) return { title: 'You are in goal', hint: 'When the ball is kicked, swing left or right to dive. Up = high, down = low.', act: false };
     return { title: 'Watching', hint: `${this.shooter?.name} to shoot.` };
   }
-  swing(id, s) {
-    s = { kind: s.kind, power: clamp(+s.power || 0, 0, 1), aim: clamp(+s.aim || 0, -1, 1), t: this.t, ago: clamp(+s.ago / 1000 || 0, 0, 0.25) };
-    if (id === this.shooter.id && this.state === 'aim' && this.stateT > 0.8) {
-      this.shot = s; this.go('runup'); this.kickAt = this.t + 0.62; this.act(this.shooter, 'kick', this.kickAt);
-      const k = this.keeper; if (k.bot) { const right = this.rng() < 0.3 / this.level; this.botDive = { at: this.kickAt + 0.12 + this.rng() * 0.12, aim: right ? s.aim + this.gauss() * 0.3 : this.rng() * 2 - 1, kind: right ? s.kind : ['over', 'flat', 'under'][Math.floor(this.rng() * 3)] }; }
-      return true;
-    }
-    if (id === this.keeper.id && !this.dive && (this.state === 'flight' || (this.state === 'runup' && this.t > this.kickAt - 0.3))) {
-      const p = this.keeper, aim = Math.abs(s.aim) < 0.22 ? 0 : Math.sign(s.aim) * Math.max(0.45, Math.abs(s.aim));
-      // Everyone watches the same screen, so a dive goes the way the swing goes on screen.
-      this.dive = { t: this.t - (p.bot ? 0 : Math.min(0.3, p.lag + 0.08 + s.ago)), x: aim * 2.75, y: { over: 0.35, flat: 1.15, under: 2 }[s.kind] ?? 1.1, aim };
-      p.anim = { name: aim ? 'dive' : 'block', at: this.t, hold: true, right: aim < 0, high: this.dive.y, reach: Math.abs(this.dive.x) };
-      return true;
-    }
-    return false;
+  /** What the shooter is lining up right now. */
+  get target() { const p = this.shooter; return { x: (p.px ?? 0) * 4, y: clamp(1.15 + (p.py ?? 0) * 1.7, 0.15, 2.9), curl: Math.abs(p.roll ?? 0) < 0.12 ? 0 : (p.roll ?? 0) * 3.2 }; }
+  get power() { return this.charge === null ? 0 : swell(this.t - this.charge); }
+  path(to, power, f) { const a = this.spot, bend = 4 * f * (1 - f), arc = (0.25 + to.y * 0.42 + (1 - power) * 0.9) * (this.wall ? 1.15 : 0.6); return { x: a.x + (to.x - a.x) * f - this.dir.rx * to.curl * bend * 0.62, y: 0.11 + (to.y - 0.11) * f + arc * bend, z: a.z + (GOAL.z - a.z) * f - this.dir.rz * to.curl * bend * 0.62 }; }
+  blocked(to, power, lift = 0) { const w = this.wall; if (!w) return false; const q = this.path(to, power, w.f), off = Math.abs((q.x - w.x) * this.dir.rx + (q.z - w.z) * this.dir.rz); return off < w.half && q.y < 1.88 + lift && q.y > lift - 0.05; }
+  hold(id, on) {
+    if (id !== this.shooter.id || this.state !== 'aim' || this.stateT < 0.6) return;
+    if (on) this.charge ??= this.t; else if (this.charge !== null) this.shoot(this.target, Math.max(0.12, this.power));
   }
+  shoot(to, power) {
+    const p = this.shooter, wild = 0.12 + Math.max(0, power - 0.85) * 3.2; this.shot = { to: { x: to.x + this.gauss() * wild, y: Math.max(0.12, to.y + this.gauss() * wild * 0.6), curl: to.curl }, power }; this.charge = null;
+    this.go('runup'); this.kickAt = this.t + 0.6; this.from = { x: p.x, z: p.z }; this.act(p, 'kick', this.kickAt);
+    if (this.keeper.bot) { const read = this.rng() < 0.42 / this.level; this.botDive = { late: 0.1 + this.rng() * 0.16, x: read ? this.shot.to.x + this.gauss() * 0.5 : (this.rng() * 2 - 1) * 3, y: read ? this.shot.to.y : this.rng() * 2.2 }; }
+  }
+  swing(id, s) {
+    const p = this.keeper, aim = clamp(+s.aim || 0, -1, 1); if (id !== p.id || this.dive || !(this.state === 'flight' || (this.state === 'runup' && this.t > this.kickAt - 0.2))) return false;
+    const x = Math.abs(aim) < 0.2 ? p.x : Math.sign(aim) * (1.5 + 1.5 * Math.abs(aim)); this.leap(x, { over: 0.4, flat: 1.15, under: 2 }[s.kind] ?? 1.1, clamp(+s.ago / 1000 || 0, 0, 0.25) + 0.08 + p.lag); return true;
+  }
+  leap(x, y, early = 0) { const p = this.keeper, away = x - p.x; this.dive = { t: this.t - Math.min(0.3, early), from: p.x, x: Math.abs(away) < 0.55 ? p.x : clamp(x, -3.3, 3.3), y }; p.anim = { name: Math.abs(away) < 0.55 ? 'block' : 'dive', at: this.t, hold: true, right: away < 0, high: y, reach: Math.min(3, Math.abs(away)) }; }
   step(dt) {
-    const b = this.ball, s = this.shot, p = this.shooter, k = this.keeper;
+    const b = this.ball, p = this.shooter, k = this.keeper;
     if (this.state === 'aim') {
-      k.x = Math.sin(this.t * 1.4) * 0.35; k.vx = Math.cos(this.t * 1.4) * 0.5;
-      if (p.bot && this.stateT > 1.8) this.swing(p.id, { kind: ['over', 'flat', 'under'][Math.floor(this.rng() * 3)], power: 0.4 + this.rng() * 0.5, aim: this.rng() * 2 - 1 });
-      else if (this.stateT > 14) this.swing(p.id, { kind: 'flat', power: 0.4, aim: 0 });
+      const x = this.keepX + Math.sin(this.t * 1.4) * 0.3; k.vx = (x - k.x) / dt; k.x = x;
+      if (p.bot && this.stateT > 1.9) { for (let i = 0; i < 12; i++) { const to = { x: (this.rng() * 2 - 1) * 3.3, y: 0.3 + this.rng() * 1.9, curl: this.wall ? (this.rng() * 2 - 1) * 3 : 0 }, power = 0.55 + this.rng() * 0.35; if (i === 11 || !this.blocked(to, power, 0.2)) { this.shoot(to, power); break; } } }
+      else if (this.stateT > 18) this.shoot(this.target, 0.6);
     } else if (this.state === 'runup') {
-      const f = clamp(1 - (this.kickAt - this.t) / 0.62, 0, 1), x = -0.9 + 0.66 * f, z = 2.6 - 2.32 * f;
+      const f = clamp(1 - (this.kickAt - this.t) / 0.6, 0, 1), d = this.dir, x = this.from.x + (this.spot.x - d.fx * 0.28 - d.rx * 0.24 - this.from.x) * f, z = this.from.z + (this.spot.z - d.fz * 0.28 - d.rz * 0.24 - this.from.z) * f;
       p.vx = (x - p.x) / dt; p.vz = (z - p.z) / dt; p.x = x; p.z = z; k.vx = 0;
       if (this.t >= this.kickAt) {
-        p.vx = p.vz = 0;
-        const high = { over: 0.22 + this.rng() * 0.25, flat: 0.75 + s.power * 0.7, under: 1.25 + s.power * 1.3 }[s.kind] ?? 1, wild = 0.1 + Math.max(0, s.power - 0.75) * 0.9;
-        this.to = { x: s.aim * 3.2 + this.gauss() * wild, y: high + this.gauss() * wild * 0.5 };
-        this.time = (1.02 - 0.42 * s.power) * Math.sqrt(this.level); this.arrive = this.t + this.time; this.curl = s.kind === 'flat' ? -s.aim * 1.1 : 0;
-        const kmh = Math.round(11 / this.time * 3.6 * 1.7);
-        this.go('flight'); this.emit('hit', { id: p.id, shot: { over: 'ground shot', flat: Math.abs(s.aim) > 0.4 ? 'curler' : 'driven shot', under: 'top corner' }[s.kind], kmh, quality: 1, big: s.power > 0.8, x: 0, y: 0.2, z: 0 });
-        this.emit('turn', { id: k.id, inSec: 0.12 });
+        p.vx = p.vz = 0; const s = this.shot, far = Math.hypot(this.spot.x, this.spot.z - GOAL.z);
+        this.time = (0.72 - 0.3 * s.power) * (far / 12) ** 0.6 * Math.sqrt(this.level) * (k.bot ? 1.05 : 1.7); this.start = this.t; this.arrive = this.t + this.time; this.jumpAt = this.t; this.hop = this.rng() < 0.6 ? 0.42 : 0;
+        this.go('flight'); this.cue = { id: k.id, at: this.arrive - 0.25 };
+        this.emit('hit', { id: p.id, shot: Math.abs(s.to.curl) > 0.6 ? 'curler' : s.to.y < 0.5 ? 'ground shot' : s.to.y > 1.8 ? 'top corner shot' : 'driven shot', kmh: Math.round(62 + 55 * s.power), quality: 1, big: s.power > 0.75, x: b.x, y: 0.2, z: b.z });
+        this.emit('turn', { id: k.id, inSec: 0.1 });
       }
     } else if (this.state === 'flight') {
-      const f = clamp(1 - (this.arrive - this.t) / this.time, 0, 1), px = b.x, py = b.y, pz = b.z, to = this.to;
-      b.x = to.x * f + this.curl * 4 * f * (1 - f) * 0.5; b.z = GOAL.z * f; b.y = 0.11 + (to.y - 0.11) * f + 4 * f * (1 - f) * (to.y > 0.6 ? 0.35 : 0.02);
-      b.vx = (b.x - px) / dt; b.vy = (b.y - py) / dt; b.vz = (b.z - pz) / dt;
-      if (k.bot && this.botDive && this.t >= this.botDive.at) { const d = this.botDive; this.botDive = null; this.swing(k.id, { ...d, power: 0.8 }); }
-      if (f >= 1 && (this.dive || k.bot || this.t > this.arrive + Math.min(0.16, k.lag))) this.decide();
+      const f = clamp((this.t - this.start) / this.time, 0, 1), o = { x: b.x, y: b.y, z: b.z }, q = this.path(this.shot.to, this.shot.power, f); Object.assign(b, q); b.vx = (b.x - o.x) / dt; b.vy = (b.y - o.y) / dt; b.vz = (b.z - o.z) / dt;
+      if (this.wall && !this.shot.past && f >= this.wall.f) { this.shot.past = true; if (this.blocked(this.shot.to, this.shot.power, this.lift())) return this.decide('wall'); }
+      if (k.bot && this.botDive && this.t >= this.start + this.botDive.late) { this.leap(this.botDive.x, this.botDive.y); this.botDive = null; }
+      if (f >= 1 && (this.dive || k.bot || this.t > this.arrive + Math.min(0.2, k.lag))) this.decide();
     } else if (this.state === 'result') {
       if (this.outcome === 'goal') { b.vz *= 1 - dt * 5; b.vx *= 1 - dt * 5; }
       b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < 0.11) { b.y = 0.11; b.vy *= -0.5; b.vx *= 0.97; b.vz *= 0.97; }
       if (this.outcome === 'goal') b.z = Math.max(b.z, GOAL.z - 1.7);
       if (this.stateT > 2.7) { this.kick++; this.next(); }
     }
+    const y = this.lift(); for (const e of this.extras) if (!e.hidden) e.y = y;
   }
-  decide() {
+  lift() { if (this.jumpAt === null || !this.hop) return 0; const j = (this.t - this.jumpAt - 0.05) / 0.6; return j > 0 && j < 1 ? this.hop * 4 * j * (1 - j) : 0; }
+  decide(why) {
     const b = this.ball, d = this.dive, p = this.shooter, k = this.keeper, wide = Math.abs(b.x) > GOAL.w - 0.05 || b.y > GOAL.h - 0.02;
-    const reach = d ? clamp((this.t - d.t + 0.08) / 0.42, 0, 1) : 0, at = d ? d.x * reach : k.x;
-    // Hands and body cover the line from where the keeper stood to where they dived.
-    const gap = d?.aim ? Math.max(0, Math.abs(b.x - at) - 0.55, (Math.sign(d.x) === Math.sign(b.x) || Math.abs(b.x) < 0.5) ? 0 : 2) : Math.abs(b.x - at);
-    const saved = !wide && (d ? gap < 0.5 && Math.abs(b.y - d.y) < (d.aim ? 1.15 : 1.4) : Math.abs(b.x - k.x) < 0.38 && b.y < 1.9);
-    this.outcome = wide ? (Math.abs(Math.abs(b.x) - GOAL.w) < 0.12 && b.y < GOAL.h ? 'post' : 'wide') : saved ? 'save' : 'goal';
+    const at = d ? d.from + (d.x - d.from) * clamp((this.t - d.t + 0.08) / 0.42, 0, 1) : k.x, low = d ? Math.min(d.from, at) : at, high = d ? Math.max(d.from, at) : at;
+    const saved = !why && !wide && b.x > low - 0.5 && b.x < high + 0.5 && (d ? Math.abs(b.y - d.y) < 1.1 || Math.abs(b.x - d.from) < 0.4 && b.y < 2 : b.y < 1.9);
+    this.outcome = why ?? (wide ? (Math.abs(Math.abs(b.x) - GOAL.w) < 0.12 && b.y < GOAL.h ? 'post' : 'wide') : saved ? 'save' : 'goal'); this.cue = null;
     p.marks.push(this.outcome === 'goal');
     if (this.outcome === 'goal') { p.points++; b.vz = -7; p.anim = { name: 'cheer', at: this.t, hold: true }; }
-    else { p.anim = { name: 'sad', at: this.t, hold: true }; if (saved) { k.saves++; b.vz = 5; b.vx *= 0.4; b.vy = 2.5; } else if (this.outcome === 'post') b.vz = 6; else b.vz = -9; }
+    else { p.anim = { name: 'sad', at: this.t, hold: true }; if (saved) { k.saves++; b.vz = 5; b.vx *= 0.4; b.vy = 2.5; } else if (why || this.outcome === 'post') { b.vz *= -0.35; b.vx *= -0.3; b.vy = 2; } else { b.vz = Math.min(b.vz, -9); } }
     this.go('result');
     this.emit('kick', { key: this.outcome, id: p.id, keeper: k.id });
   }
-  note() { return this.state === 'over' ? '' : this.round > this.rounds ? 'Sudden death' : `Round ${this.round} of ${this.rounds}`; }
+  note() { return this.state === 'over' ? '' : this.round > this.rounds ? 'Sudden death' : `Round ${this.round} of ${this.rounds}${this.wall ? `, ${Math.round(Math.hypot(this.spot.x, this.spot.z - GOAL.z))} m with a wall of ${this.wall.n}` : ', no wall'}`; }
   summary() { const k = this.players.reduce((a, p) => p.saves > a.saves ? p : a); return k.saves ? `Best keeper: ${k.name}, ${k.saves} ${k.saves === 1 ? 'save' : 'saves'}` : ''; }
 }

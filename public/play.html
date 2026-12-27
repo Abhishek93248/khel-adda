@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0d3b34">
 <title>Khel Adda</title>
 <link rel="stylesheet" href="/play.css">
+<link rel="stylesheet" href="/gesture.css">
 </head>
 <body>
 <main id="join" class="screen">
@@ -29,10 +30,13 @@
 <main id="racket" class="screen" hidden>
   <header><b id="who"></b><span id="score"></span></header>
   <section id="pad">
+    <div id="move" hidden></div>
     <p id="cue" role="status">Ready</p>
     <p id="hint"></p>
+    <div id="meter" class="meter" hidden><i id="fill"></i><b id="line"></b></div>
   </section>
   <div id="pick" hidden><select id="game" aria-label="Game"></select><button id="look" class="quiet">Change look</button></div>
+  <button id="skip" class="quiet" hidden>Skip tutorial</button>
   <button id="go" class="primary" hidden>Start</button>
   <footer>
     <button id="recentre" class="quiet">Re-aim</button>

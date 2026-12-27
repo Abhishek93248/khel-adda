@@ -1,48 +1,54 @@
-// All sound is synthesised, so there are no audio files.
-let ctx = null, master, noise, crowd;
+// All sound is synthesised, so there are no audio files: strokes, crowd, footsteps and a dhol band.
+let ctx = null, master, noise, crowd, engine, band, muted = false, playing = null, wanted = null;
 export function unlockAudio() {
   if (!ctx) {
-    try { ctx = new AudioContext(); } catch { return; }
-    master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
-    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
-    src.buffer = noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = 650; f.Q.value = 0.5;
-    crowd = ctx.createGain(); crowd.gain.value = 0.018;
-    src.connect(f).connect(crowd).connect(master); src.start();
+    try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
+    const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.connect(ctx.destination); // several loud sounds at once must not crackle
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(squash);
+    band = ctx.createGain(); band.gain.value = 0.5; band.connect(master);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const loop = (freq, q, level) => { const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = level; src.connect(f).connect(g).connect(master); src.start(0, Math.random()); return g; };
+    crowd = loop(620, 0.5, 0.02); engine = null;
   }
-  ctx.resume();
+  ctx.resume(); if (wanted) music(wanted);
 }
-export function setMuted(m) { if (ctx) master.gain.value = m ? 0 : 0.5; }
-function tone(from, to, len, vol, type = 'triangle', delay = 0) {
+export const soundReady = () => ctx?.state === 'running';
+export function setMuted(m) { muted = m; if (ctx) master.gain.value = m ? 0 : 0.55; }
+function tone(from, to, len, vol, type = 'triangle', delay = 0, out = master) {
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  o.connect(g).connect(master); o.start(t); o.stop(t + len + 0.02);
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
 }
-function hiss(freq, len, vol) {
-  const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-  s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + len);
+function hiss(freq, len, vol, delay = 0, q = 0.9, out = master, to = 0) {
+  const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noise; f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); if (to) f.frequency.exponentialRampToValueAtTime(to, t + len); f.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len);
 }
-export function sound(name) {
-  if (!ctx || ctx.state !== 'running') return;
-  if (name === 'smash') { hiss(1900, 0.12, 1); tone(720, 90, 0.14, 0.9); }
-  else if (name === 'hit') { hiss(2600, 0.06, 0.5); tone(520, 170, 0.08, 0.5); }
-  else if (name === 'tick') { hiss(3400, 0.025, 0.5); tone(1250, 900, 0.035, 0.4); }
-  else if (name === 'thock') { hiss(1200, 0.07, 0.6); tone(330, 140, 0.1, 0.8); }
-  else if (name === 'thud') { hiss(500, 0.06, 0.6); tone(190, 70, 0.13, 0.9, 'sine'); }
-  else if (name === 'bat') { hiss(1700, 0.04, 1); tone(480, 210, 0.07, 0.9, 'square'); }
-  else if (name === 'gun') { hiss(1400, 0.35, 1.6); tone(160, 40, 0.25, 1); }
-  else if (name === 'swish') hiss(900, 0.14, 0.18);
-  else if (name === 'net') { hiss(420, 0.22, 0.5); }
-  else if (name === 'land') tone(170, 70, 0.07, 0.4);
-  else if (name === 'whistle') { tone(2300, 2250, 0.28, 0.12, 'sine'); tone(2380, 2330, 0.28, 0.1, 'sine'); }
-  else if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 0.99, 0.4, 0.25, 'triangle', i * 0.13));
-  else if (name === 'cheer') {
-    const t = ctx.currentTime; crowd.gain.cancelScheduledValues(t);
-    crowd.gain.setValueAtTime(crowd.gain.value, t); crowd.gain.linearRampToValueAtTime(0.28, t + 0.2); crowd.gain.setTargetAtTime(0.018, t + 0.7, 0.45);
-  }
+const swell = (level, up, hold) => { const t = ctx.currentTime, g = crowd.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + up); g.setTargetAtTime(0.02, t + up + hold, 0.5); };
+const SOUNDS = {
+  smash() { hiss(2400, 0.05, 1.3); hiss(900, 0.16, 0.9, 0.01); tone(760, 80, 0.16, 1); tone(120, 45, 0.2, 0.8, 'sine'); }, hit() { hiss(2800, 0.045, 0.6); tone(560, 190, 0.07, 0.5); }, tick() { hiss(3600, 0.02, 0.6); tone(1350, 980, 0.035, 0.45); }, thock() { hiss(1200, 0.06, 0.6); tone(340, 140, 0.11, 0.9); },
+  thud() { hiss(480, 0.07, 0.7); tone(190, 60, 0.16, 1, 'sine'); }, bat() { hiss(1700, 0.035, 1.1); tone(520, 220, 0.06, 0.9, 'square'); tone(180, 90, 0.1, 0.5); }, gun() { hiss(1400, 0.35, 1.8); tone(160, 40, 0.25, 1); }, swish() { hiss(700, 0.16, 0.24, 0, 1.4, master, 2200); }, net() { hiss(420, 0.24, 0.6); }, land() { tone(170, 65, 0.08, 0.45); },
+  step() { hiss(240 + Math.random() * 120, 0.045, 0.16); }, squeak() { tone(1500 + Math.random() * 500, 2300, 0.07, 0.05, 'sine'); }, leap() { hiss(300, 0.1, 0.4); hiss(600, 0.3, 0.12, 0.05, 1, master, 1600); },
+  whistle() { for (const f of [2300, 2380]) tone(f, f * 0.98, 0.3, 0.12, 'sine'); tone(2340, 2290, 0.45, 0.13, 'sine', 0.36); }, bell() { for (let i = 0; i < 3; i++) for (const f of [820, 1230, 2110]) tone(f, f * 0.995, 0.7, 0.16, 'sine', i * 0.24); },
+  punch() { hiss(700, 0.06, 1.2); tone(170, 55, 0.13, 1.1, 'sine'); }, big() { hiss(900, 0.09, 1.8); tone(210, 38, 0.26, 1.4, 'sine'); hiss(300, 0.25, 0.7, 0.03); }, block() { hiss(400, 0.05, 0.6); tone(130, 80, 0.06, 0.5, 'sine'); },
+  roll() { hiss(170, 1.7, 0.9, 0, 1.2, master, 260); }, pin() { hiss(2100 + Math.random() * 900, 0.05, 0.6); tone(700 + Math.random() * 500, 320, 0.09, 0.4); }, horn() { for (const [d, l] of [[0, 0.12], [0.16, 0.3]]) { tone(415, 410, l, 0.35, 'square', d); tone(523, 517, l, 0.3, 'square', d); } }, moo() { tone(165, 105, 0.8, 0.5, 'sawtooth'); hiss(300, 0.7, 0.2); }, clang() { hiss(1500, 0.22, 1); tone(300, 110, 0.2, 0.7, 'square'); }, sip() { tone(520, 1040, 0.16, 0.3, 'sine'); tone(780, 1560, 0.16, 0.2, 'sine', 0.1); }, boost() { hiss(500, 0.8, 0.8, 0, 1, master, 2600); }, heave() { tone(150, 95, 0.22, 0.6, 'sawtooth'); hiss(380, 0.2, 0.5); }, dhol() { drum(0, 1); }, good() { [784, 1047, 1319].forEach((f, i) => tone(f, f, 0.18, 0.22, 'triangle', i * 0.07)); }, click() { tone(620, 520, 0.05, 0.22); },
+  win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f * 0.99, 0.4, 0.25, 'triangle', i * 0.13)); }, cheer() { swell(0.34, 0.18, 0.7); for (let i = 0; i < 16; i++) hiss(1500 + Math.random() * 900, 0.035, 0.22, 0.1 + Math.random() * 1.3); }, ooh() { swell(0.17, 0.12, 0.25); },
+};
+export function sound(name) { if (soundReady() && !muted) SOUNDS[name]?.(); }
+
+/* ---------- dhol band ---------- */
+function drum(delay, kind) { if (kind === 1) { tone(125, 52, 0.26, 0.95, 'sine', delay, band); hiss(230, 0.05, 0.5, delay, 0.9, band); } else if (kind === 2) { tone(430, 330, 0.07, 0.4, 'triangle', delay, band); hiss(1900, 0.045, 0.6, delay, 1.2, band); } else hiss(6200, 0.03, 0.2, delay, 0.8, band); }
+// Bhangra chaal: 1 = bass side, 2 = treble side, 3 = shaker. The tune is a plain pentatonic riff written for this game.
+const BEAT = [1, 3, 2, 2, 3, 2, 1, 2, 1, 3, 2, 2, 3, 2, 2, 2], TUNE = [[0, 0], [2, 2], [3, 3], [4, 2], [6, 0], [8, 3], [10, 4], [11, 3], [12, 2], [14, 0], [16, 4], [18, 5], [19, 4], [20, 3], [22, 2], [24, 3], [26, 2], [28, 1], [30, 0]], SCALE = [293.7, 349.2, 392, 440, 523.3, 587.3];
+/** 'lobby' plays the full tune quietly, 'party' is louder and faster, null stops. */
+export function music(kind) {
+  wanted = kind; if (!ctx || playing?.kind === kind) return; if (playing) { clearInterval(playing.timer); playing = null; } if (!kind) return;
+  const beat = kind === 'party' ? 0.118 : 0.142; band.gain.value = kind === 'party' ? 0.42 : 0.2; let at = ctx.currentTime + 0.1, i = 0;
+  playing = { kind, timer: setInterval(() => { if (ctx.state !== 'running') return; if (at < ctx.currentTime) at = ctx.currentTime + 0.05; while (at < ctx.currentTime + 0.3) { const d = at - ctx.currentTime; drum(d + (i % 2 ? 0.018 : 0), BEAT[i % 16]); const n = TUNE.find(([s]) => s === i % 32); if (n && i % 128 >= 32) { const f = SCALE[n[1]]; tone(f * 2, f * 2, 0.15, 0.17, 'sawtooth', d, band); tone(f * 2.005, f * 2, 0.24, 0.13, 'square', d, band); } at += beat; i++; } }, 100) };
+}
+/** Rickshaw engine: level 0 is off, speed 0-1 raises the pitch. */
+export function motor(speed) {
+  if (!ctx) return; if (speed === null) { if (engine) engine.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1); return; }
+  if (!engine) { const a = ctx.createOscillator(), b = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; f.type = 'lowpass'; f.frequency.value = 480; g.gain.value = 0; a.connect(f); b.connect(f); f.connect(g).connect(master); a.start(); b.start(); engine = { a, b, g }; }
+  const t = ctx.currentTime, hz = 42 + speed * 58; engine.a.frequency.setTargetAtTime(hz, t, 0.08); engine.b.frequency.setTargetAtTime(hz * 0.503, t, 0.08); engine.g.gain.setTargetAtTime(0.09, t, 0.1);
 }

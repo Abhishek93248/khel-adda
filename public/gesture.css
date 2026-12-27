@@ -1,0 +1,32 @@
+/* A small animated phone that shows each movement. Used by the big screen and by the phone itself. */
+.ges { position: relative; width: 220px; height: 190px; perspective: 620px; margin: 0 auto; --t: 1.9s; }
+.ges .ph { position: absolute; left: 82px; top: 34px; width: 56px; height: 108px; border-radius: 11px; background: #15251f; border: 3px solid #f4f7f2; transform-origin: 50% 118%; animation: var(--t) ease-in-out infinite; }
+.ges .ph::before { content: ""; position: absolute; inset: 5px; border-radius: 5px; background: linear-gradient(160deg, #f6d743, #f0a51e); }
+.ges .ph::after { content: ""; position: absolute; left: 50%; bottom: -30px; width: 40px; height: 44px; margin-left: -20px; border-radius: 14px 14px 18px 18px; background: #c68a5e; }
+.ges .tip { position: absolute; width: 30px; height: 30px; margin: -15px; left: 110px; top: 88px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px #ffffff55; opacity: 0; }
+.ges .arc { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #f6d743; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 260; animation: arc var(--t) ease-in-out infinite; }
+.ges .arc path { display: none; } .ges[data-move=down] .d, .ges[data-move=up] .u, .ges[data-move=side] .s { display: inline; }
+.ges .ring { display: none; position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
+.ges[data-move=down] .ph { animation-name: gdown; } .ges[data-move=up] .ph { animation-name: gup; } .ges[data-move=side] .ph { animation-name: gside; }
+.ges[data-move=tilt] .ph { animation-name: gtilt; } .ges[data-move=point] .ph { animation-name: gpoint; } .ges[data-move=pump] .ph { animation-name: gpump; animation-duration: .42s; animation-direction: alternate; }
+.ges[data-move=upright] .ph { animation-name: gupright; } .ges[data-move=beat] .ph { animation-name: gbeat; }
+.ges[data-move=tap] .tip { animation: gtap var(--t) infinite; } .ges[data-move=hold] .tip { animation: ghold var(--t) infinite; }
+.ges[data-move=beat] .ring { display: block; width: 176px; height: 176px; border: 5px solid #f6d743; animation: gring var(--t) linear infinite; } .ges[data-move=beat] .ring + .ring { width: 104px; height: 104px; border-color: #fff; animation: none; }
+/* Swipe versions: the phone stays still and a finger moves. */
+.ges.swipe .ph { animation: none; } .ges.swipe .tip { animation: var(--t) ease-in-out infinite; }
+.ges.swipe[data-move=down] .tip { animation-name: sdown; } .ges.swipe[data-move=up] .tip, .ges.swipe[data-move=beat] .tip { animation-name: sup; } .ges.swipe[data-move=side] .tip, .ges.swipe[data-move=tilt] .tip, .ges.swipe[data-move=point] .tip { animation-name: sside; } .ges.swipe[data-move=pump] .tip { animation: sup .4s infinite alternate; } .ges.swipe[data-move=tap] .tip { animation-name: gtap; } .ges.swipe[data-move=hold] .tip, .ges.swipe[data-move=upright] .tip { animation-name: ghold; }
+@keyframes gdown { 0%, 18% { transform: rotateX(38deg) translateY(-16px); } 42%, 70% { transform: rotateX(-74deg) translateY(10px); } 100% { transform: rotateX(38deg) translateY(-16px); } }
+@keyframes gup { 0%, 18% { transform: rotateX(-76deg) translateY(16px); } 42%, 70% { transform: rotateX(30deg) translateY(-18px); } 100% { transform: rotateX(-76deg) translateY(16px); } }
+@keyframes gside { 0%, 18% { transform: rotateZ(-62deg); } 42%, 58% { transform: rotateZ(62deg); } 80%, 100% { transform: rotateZ(-62deg); } }
+@keyframes gtilt { 0%, 100% { transform: rotateX(-40deg) rotateY(-52deg); } 50% { transform: rotateX(-40deg) rotateY(52deg); } }
+@keyframes gpoint { 0%, 100% { transform: rotateX(-55deg) rotateZ(-30deg); } 50% { transform: rotateX(-55deg) rotateZ(30deg); } }
+@keyframes gpump { from { transform: translateY(-26px) rotateX(20deg); } to { transform: translateY(26px) rotateX(-34deg); } }
+@keyframes gupright { 0%, 12% { transform: rotateX(-66deg); } 34%, 88% { transform: rotateX(0) translateY(-6px) scale(1.06); } 100% { transform: rotateX(-66deg); } }
+@keyframes gbeat { 0%, 80% { transform: rotateX(30deg); } 90% { transform: rotateX(-62deg); } 100% { transform: rotateX(30deg); } }
+@keyframes gring { from { width: 210px; height: 210px; opacity: .2; } 88% { width: 104px; height: 104px; opacity: 1; } 100% { width: 104px; height: 104px; opacity: 0; } }
+@keyframes gtap { 0%, 38% { opacity: 0; transform: scale(1.7); } 48%, 58% { opacity: 1; transform: scale(.9); } 74%, 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes ghold { 0%, 8% { opacity: 0; transform: scale(1.7); } 18%, 76% { opacity: 1; transform: scale(.95); box-shadow: 0 0 0 6px #ffffff55; } 75% { box-shadow: 0 0 0 26px #f6d74355; } 88%, 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes arc { 0%, 18% { stroke-dashoffset: 260; opacity: 1; } 46%, 66% { stroke-dashoffset: 0; opacity: 1; } 82%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes sdown { 0%, 15% { opacity: 1; transform: translateY(-38px); } 45%, 60% { opacity: 1; transform: translateY(38px); } 75%, 100% { opacity: 0; transform: translateY(38px); } }
+@keyframes sup { 0%, 15% { opacity: 1; transform: translateY(38px); } 45%, 60% { opacity: 1; transform: translateY(-38px); } 75%, 100% { opacity: 0; transform: translateY(-38px); } }
+@keyframes sside { 0%, 100% { opacity: 1; transform: translateX(-26px); } 50% { opacity: 1; transform: translateX(26px); } }

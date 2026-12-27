@@ -9,7 +9,7 @@ test('every page script parses, and everything it imports exists', () => {
     const src = fs.readFileSync(new URL(f, dir), 'utf8');
     const r = spawnSync(process.execPath, ['--input-type=module', '--check', '-'], { input: src, encoding: 'utf8' });
     assert.equal(r.status, 0, `${f}: ${r.stderr}`);
-    for (const [, names, from] of src.matchAll(/import \{([^}]+)\} from '\/([a-z]+\.js)'/g)) {
+    for (const [, names, from] of src.matchAll(/import \{([^}]+)\} from '\.?\/([a-z]+\.js)'/g)) {
       const target = fs.readFileSync(new URL(from, dir), 'utf8');
       for (const n of names.split(',').map(s => s.trim())) assert.match(target, new RegExp(`export (const|function|class|let) ${n}\\b|export \\{[^}]*\\b${n}\\b`), `${f} imports ${n} from ${from}`);
     }

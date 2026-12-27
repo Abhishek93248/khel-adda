@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Seven 3D sports on a big screen, with phones as rackets",
+  "description": "Eleven 3D sports and party games on a big screen, with phones as the controllers",
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
