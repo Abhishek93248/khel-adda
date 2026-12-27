@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Phone Badminton</title>
+<title>Phone Sports</title>
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
 </head>
@@ -19,29 +19,29 @@
     <p class="note" id="note">Same Wi-Fi as this computer. Your phone will warn that the connection isn't private: choose Advanced (or Show Details), then continue.</p>
   </section>
   <section id="setup">
-    <h1>Phone Badminton</h1>
+    <h1>Phone Sports</h1>
+    <div id="games" role="group" aria-label="Choose a game"></div>
     <div id="teams">
-      <div class="team" style="--c:#ff5d47"><h2>Red side</h2><ul id="team0"></ul></div>
-      <div class="team" style="--c:#3f9bff"><h2>Blue side</h2><ul id="team1"></ul></div>
+      <div class="team" style="--c:#ff5d47"><h2><span>Red side</span><span>Players</span></h2><ul id="team0"></ul></div>
+      <div class="team" style="--c:#3f9bff"><h2><span>Blue side</span><span>&nbsp;</span></h2><ul id="team1"></ul></div>
     </div>
     <div id="options">
-      <label>Points <select id="target"><option>5</option><option selected>11</option><option>21</option></select></label>
+      <label>Length <select id="target"></select></label>
       <label>Speed <select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="pro">Pro</option></select></label>
-      <label>View <select id="viewMode"><option value="auto">Auto</option><option value="split">Split screen</option><option value="single">One camera</option></select></label>
+      <label id="viewRow">View <select id="viewMode"><option value="auto">Auto</option><option value="split">Split screen</option><option value="single">One camera</option></select></label>
     </div>
-    <div class="row"><button id="start" class="primary" disabled>Start match</button><button id="addBot">Add computer player</button></div>
+    <div class="row"><button id="start" class="primary" disabled>Start</button><button id="addBot">Add computer player</button></div>
     <p id="need" role="status"></p>
   </section>
 </main>
 
 <div id="hud" hidden>
   <div id="board">
-    <div class="side" style="--c:#ff5d47"><span id="names0"></span><b id="s0">0</b></div>
-    <div class="side" style="--c:#3f9bff"><b id="s1">0</b><span id="names1"></span></div>
   </div>
-  <p id="call" role="status"></p>
+  <p id="progress"></p>
+  <div id="shout"><p id="call" role="status"></p><p id="meme"></p></div>
   <p id="speed"></p>
-  <div id="tools"><button id="sound">Sound on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
+  <div id="tools"><button id="sound">Sound on</button><button id="voice">Voice on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
 </div>
 
 <div id="overlay" hidden>

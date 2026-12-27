@@ -1,6 +1,7 @@
-# Phone Badminton
+# Phone Sports
 
-3D badminton for 2, 3 or 4 people around one big screen. Everyone scans a QR code and their phone becomes the racket.
+Seven 3D sports for 1 to 4 people around one big screen. Everyone scans a QR code and their phone becomes the
+racket, bat or running arm: badminton, table tennis, tennis, beach volleyball, gully cricket, penalties and hurdles.
 
 ## Run it
 
@@ -37,32 +38,50 @@ Hosted, phones can join from any network and see no certificate warning. `render
 
 ## Play
 
-Your player runs to the shuttle by itself. You choose when and how to swing.
+Pick a game on the big screen or on any phone. Before a match, swing in the lobby: the phone shows how it was
+read ("Smash. Hard, to the left"), so everyone can check their direction and strength.
+
+In the racket sports your player runs to the ball by itself. You choose when and how to swing.
 
 | Do this | To get this |
 |---|---|
 | Swing as the big ring closes on the small one | A clean hit. Bad timing sprays wide or hits the net |
-| Racket up, swing down | Overhead: gentle = drop, medium = clear, hard = smash |
-| Racket down, swing up | Underhand: gentle = net shot, hard = lift |
-| Swing towards the left or right | Aim |
-| Swing up on your serve | Gentle = short serve, hard = long serve |
-| Don't swing when the landing circle is red | Let it go out |
+| Move the swing to the left or right | Aim that way, with any stroke |
 
-- **2 players** singles. **4 players** doubles, with proper service courts and rotation.
-- **3 players** 2 against 1. The solo player defends the narrower singles court and is a little faster. "Play again" rotates who is solo.
-- **1 player** add computer players in the lobby.
+| | Swing down | Swing sideways | Swing up |
+|---|---|---|---|
+| **Badminton** | Hard = smash (very hard = jump smash), medium = half smash or clear, gentle = drop | Drive or push, block against a smash | Hard = lift, gentle = net shot |
+| **Table tennis** | Hard = smash, medium = chop, gentle = drop shot | Drive, block against a smash | Topspin loop, very hard = lob |
+| **Tennis** | Hard on a high ball = smash, medium = slice, gentle = drop shot | Topspin or flat drive | Topspin drive, very hard = lob |
+| **Beach volley** | High ball: hard = spike, medium = roll shot, gentle = tip | Same as down | Dig, then set |
+| **Gully cricket, batting** | Drive | Pull or cut | Lofted shot, for sixes |
+| **Gully cricket, bowling** | Hard = fast, gentle = slower ball | Spin | Yorker |
+| **Penalties, shooting** | Along the ground | Curler | Top corner |
+| **Penalties, in goal** | Dive low | Dive at chest height | Dive high |
+
+- **Hurdles** pump your arm to run, tap the screen to jump.
+- **Racket sports** 2 players singles, 4 doubles, 3 is two against one ("Play again" rotates who is solo).
+- **Cricket, penalties and hurdles** are everyone for themselves. Bowling and goalkeeping pass around the players.
+- **1 player** a computer player joins by itself. More can be added in the lobby.
 - *Auto* view splits the screen when people are on both sides, so everyone sees their own court from behind.
-- On the phone: **Re-aim** if shots drift sideways, **Swing** to change how hard you need to swing, **Use swipes** for phones without motion.
+- On the phone: **Re-aim** if shots drift sideways, **Swing** to change how hard you need to swing, **Use swipes** for
+  phones without motion, **Change look** for another character.
 - If a phone drops out, the match pauses until it returns, or the computer can take over.
+- The commentary is spoken when the computer has an Indian English or Hindi voice, otherwise it is a caption. **Voice** turns it off.
 
 Hold on tight, and leave space around you.
 
 ## Code
 
     server.js          web pages, certificate, QR code, rooms, message relay
-    public/sim.js      rules, shuttle flight, computer players (difficulty: LEVELS)
+    public/games.js    list of sports and the commentary lines
+    public/sim.js      racket sports and volleyball: rules, flight, computer players (LEVELS, COURTS)
+    public/solo.js     hurdles, cricket, penalties
     public/motion.js   phone sensors to racket pose and swings
     public/play.*      phone page
     public/display.js  big-screen lobby and match flow
-    public/scene.js    3D arena, players, cameras
+    public/scene.js    cameras, balls, effects
+    public/arenas.js   venues and crowd
+    public/human.js    the characters
+    public/animate.js  strokes, footwork, jumps, dives, celebrations
     test/              npm test

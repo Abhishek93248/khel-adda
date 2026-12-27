@@ -289,5 +289,5 @@ for (const { s, port } of servers) {
   });
   await new Promise(done => s.listen(port, done));
 }
-console.log(`\n  Phone Badminton\n\n  Big screen:  ${PUBLIC_URL || `http://localhost:${PORT}`}\n  Phones:      scan the QR code on the big screen (${joinBases()[0].base})\n`);
+console.log(`\n  Phone Sports\n\n  Big screen:  ${PUBLIC_URL || `http://localhost:${PORT}`}\n  Phones:      scan the QR code on the big screen (${joinBases()[0].base})\n`);
 process.on('SIGTERM', () => { clearInterval(heartbeat); clearInterval(pollReaper); process.exit(0); });

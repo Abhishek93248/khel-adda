@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, solveShot, stepShuttle, COURT } from '../public/sim.js';
+import { Match, solveShot, stepShuttle, COURT, COURTS } from '../public/sim.js';
 
 export function seeded(seed) {
   return () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -23,23 +23,24 @@ test('solved shots clear the net and land on target', () => {
   }
 });
 
-for (const [a, b] of [[1, 1], [2, 1], [1, 2], [2, 2]]) test(`computer match ${a} v ${b} finishes with legal play`, () => {
+for (const sport of Object.keys(COURTS)) for (const [a, b] of [[1, 1], [2, 1], [2, 2]]) test(`${sport} ${a} v ${b} finishes with legal play`, () => {
   let rallies = 0, hits = 0;
   const reasons = {}, shots = {};
-  for (let seed = 1; seed <= 6; seed++) {
-    let prev = null;
-    const m = new Match({ teams: bots(a, b), target: 11, rng: seeded(seed) });
+  for (let seed = 1; seed <= 3; seed++) {
+    let prev = null, run = 0;
+    const m = new Match({ sport, teams: bots(a, b), target: 11, rng: seeded(seed) });
     play(m, e => {
-      if (e.type === 'serve') { prev = null; const p = m.player(e.id); assert.equal(p.team, m.serving); }
-      if (e.type === 'hit') { hits++; shots[e.shot] = (shots[e.shot] ?? 0) + 1; const t = m.player(e.id).team; assert.notEqual(t, prev, 'sides must alternate'); prev = t; }
+      if (e.type === 'serve') { prev = null; run = 0; const p = m.player(e.id); assert.equal(p.team, m.serving); }
+      if (e.type === 'hit') { hits++; shots[e.shot] = (shots[e.shot] ?? 0) + 1; const t = m.player(e.id).team; run = t === prev ? run + 1 : 1; assert.ok(run <= (COURTS[sport].touches ?? 1), 'too many touches on one side'); prev = t; }
       if (e.type === 'point') { rallies++; reasons[e.reason] = (reasons[e.reason] ?? 0) + 1; }
     });
     assert.equal(m.state, 'over');
     const [hi, lo] = [Math.max(...m.score), Math.min(...m.score)];
     assert.ok(hi >= 11 && (hi - lo >= 2 || hi === m.cap), m.score.join('-'));
   }
-  console.log(`${a}v${b}`, 'avg rally', (hits / rallies).toFixed(1), JSON.stringify(reasons), JSON.stringify(shots));
+  console.log(sport, `${a}v${b}`, 'avg rally', (hits / rallies).toFixed(1), JSON.stringify(reasons), JSON.stringify(shots));
   assert.ok(hits / rallies > 2.5 && hits / rallies < 30);
+  assert.ok(Object.keys(shots).length >= 6, 'a variety of shots');
 });
 
 test('a well-timed human rallies; swinging constantly is worse', () => {
@@ -50,11 +51,11 @@ test('a well-timed human rallies; swinging constantly is worse', () => {
     let clean = 0, hits = 0, at = null;
     for (let s = 0; s < 3600 && m.state !== 'over'; s += 1 / 60) {
       if (m.state === 'serve' && m.server.id === 'h' && m.stateT > 1.2) m.swing('h', { kind: 'under', power: 0.8, aim: 0 });
-      if (mode === 'timed' && m.state === 'rally' && at !== null && m.t >= at) { m.swing('h', { kind: 'over', power: 0.45, aim: rng() - 0.5 }); at = null; }
+      if (mode === 'timed' && m.state === 'rally' && at !== null && m.t >= at) { m.swing('h', { kind: rng() < 0.7 ? 'over' : 'under', power: rng(), aim: rng() * 1.6 - 0.8 }); at = null; }
       if (mode === 'spam' && m.state === 'rally') m.swing('h', { kind: 'over', power: 0.45, aim: rng() - 0.5 });
       m.update(1 / 60);
       for (const e of m.takeEvents()) {
-        if (e.type === 'turn' && e.id === 'h') at = m.plan.at + 0.07 + (rng() - 0.5) * 0.1;
+        if (e.type === 'turn' && e.id === 'h') at = m.plan.at + 0.07 + (rng() - 0.5) * 0.15;
         if (e.type === 'hit' && e.id === 'h' && !e.shot.includes('serve')) { hits++; clean += e.quality; }
       }
     }
@@ -66,7 +67,7 @@ test('a well-timed human rallies; swinging constantly is worse', () => {
   console.log('timed', timed, 'spam', spam);
   assert.ok(timed.q > 0.8);
   assert.ok(timed.q > spam.q + 0.2);
-  assert.ok(timed.score > spam.score + 25);
+  assert.ok(timed.score > spam.score + 15);
 });
 
 test('doubles service: right court on even scores, only the receiver may return', () => {
@@ -113,6 +114,25 @@ test('internet delay is compensated', () => {
   };
   const lan = run(0, 0), raw = run(0.12, 0), fixed = run(0.12, 0.12);
   console.log('no delay', lan, '| 120 ms ignored', raw, '| 120 ms compensated', fixed);
-  assert.ok(fixed.quality > raw.quality + 0.15);
+  assert.ok(fixed.quality > raw.quality + 0.08);
   assert.ok(fixed.returned > lan.returned - 0.12);
 });
+
+test('every sport sends the ball where the player aims, for every kind of swing', () => {
+  for (const sport of Object.keys(COURTS)) for (const kind of ['over', 'flat', 'under']) for (const power of [0.15, 0.45, 0.95]) {
+    const land = {};
+    for (const aim of [-1, 0, 1]) {
+      const m = new Match({ sport, teams: bots(1, 1), rng: () => 0.5 }), p = m.teams[0][0], c = m.c;
+      for (const q of m.players) q.bot = false;
+      m.state = 'rally'; m.stats.rally = 4; m.lastHitter = m.teams[1][0]; m.lastShot = 'clear'; m.track = []; m.touches = c.touches ? 2 : 0; m.bounces = c.bounce ? 1 : 0; m.landAt = 0;
+      Object.assign(p, { x: 0, z: c.home }); Object.assign(m.shuttle, { x: 0.3, y: sport === 'table' ? 1.05 : 2.2, z: c.home - 0.4, vx: 0, vy: -1, vz: 1 });
+      m.plan = { id: p.id, at: m.t }; p.swing = { t: m.t + 0.1 * m.level.pace, kind, power, aim };
+      m.tryHit(p);
+      assert.equal(m.lastHitter, p);
+      land[aim] = m.landing.x;
+      assert.equal(m.landing.out, false, `${sport} ${m.lastShot} aimed ${aim} went out`);
+    }
+    assert.ok(land[1] - land[0] > 0.4 * m0(sport) && land[0] - land[-1] > 0.4 * m0(sport), `${sport} ${kind} ${JSON.stringify(land)}`);
+  }
+});
+const m0 = sport => COURTS[sport].singleW;

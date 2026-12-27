@@ -13,7 +13,7 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--yellow); o
 button:disabled { opacity: .45; cursor: default; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
-#lobby { position: fixed; inset: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 28px; padding: 24px; overflow: auto; background: #0a201d8c; }
+#lobby { position: fixed; inset: 0; display: flex; flex-wrap: wrap; align-items: safe center; justify-content: safe center; align-content: safe center; gap: 24px; padding: 24px; overflow: auto; background: linear-gradient(90deg, #0a201dcc, #0a201d59); }
 #joinCard { background: #fff; color: #12251f; border-radius: 14px; padding: 20px; width: 340px; text-align: center; }
 #qr { width: 300px; height: 300px; display: block; }
 .big { font-size: 34px; font-weight: 700; line-height: 1.1; }
@@ -21,16 +21,21 @@ button:disabled { opacity: .45; cursor: default; }
 #joinCard select { color: #12251f; background: #e6ece8; padding: 6px 8px; font-size: 15px; max-width: 210px; }
 #joinCard label { font-size: 15px; }
 .note { font-size: 15px; line-height: 1.35; margin-top: 10px; color: #3d5650; }
-#setup { width: min(640px, 100%); background: #0d3b34f2; border-radius: 14px; padding: 26px 28px; display: grid; gap: 20px; }
-h1 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1; letter-spacing: -.01em; }
+#setup { width: min(720px, 100%); background: #0d3b34f2; border-radius: 14px; padding: 22px 26px; display: grid; gap: 16px; }
+h1 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1; letter-spacing: -.01em; }
 #teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .team h2 { font-size: 20px; border-bottom: 4px solid var(--c); padding-bottom: 5px; }
-.team ul { list-style: none; display: grid; gap: 8px; margin-top: 10px; min-height: 116px; align-content: start; }
-.team li { display: flex; align-items: center; background: #ffffff17; border-radius: 8px; min-height: 54px; padding-left: 13px; }
+.team ul { list-style: none; display: grid; gap: 8px; margin-top: 10px; min-height: 108px; align-content: start; }
+.team li { display: flex; align-items: center; background: #ffffff17; border-radius: 8px; min-height: 50px; padding-left: 13px; }
 .team li.off { opacity: .5; }
 .team li.empty { background: none; border: 2px dashed #ffffff33; color: #ffffffa8; }
 .who { flex: 1; min-width: 0; line-height: 1.15; } .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; } .who small { font-size: 14px; color: #ffffffb8; }
 .team li button { background: none; padding: 8px 10px; font-size: 14px; align-self: stretch; }
+#games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#games button { text-align: left; padding: 10px 12px; line-height: 1.15; }
+#games b { display: block; font-size: 19px; } #games small { font-size: 13.5px; color: #ffffffb8; }
+#games button[aria-pressed=true] { background: var(--yellow); color: #15251f; } #games button[aria-pressed=true] small { color: #15251fcc; }
+.team h2 span + span, .solo .team h2 span { display: none; } .solo .team h2 span + span { display: inline; } .solo .team { --c: #ffffff59 !important; }
 #options { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 #need { min-height: 1.4em; color: #ffffffcc; }
 
@@ -40,9 +45,16 @@ h1 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1; letter-spacing: -.01em
 .side span { flex: 1; padding: 0 16px; font-size: 21px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side:first-child span { text-align: right; }
 .side b { font-size: 46px; line-height: 1; min-width: 78px; padding: 8px 10px; text-align: center; background: #0006; font-variant-numeric: tabular-nums; }
-.side.serving span::after { content: " ●"; color: var(--yellow); }
-.side:last-child.serving span::after { content: ""; } .side:last-child.serving span::before { content: "● "; color: var(--yellow); }
-#call { position: absolute; top: 17%; width: 100%; text-align: center; font-size: clamp(34px, 5vw, 72px); font-weight: 700; line-height: 1.05; text-shadow: 0 2px 14px #000a; opacity: 0; transition: opacity .2s; }
+.side.serving { background: #17594be6; }
+#board.many .side { min-width: 0; } #board.many .side span { padding: 0 14px; text-align: left; } #board.many .side b { font-size: 34px; min-width: 62px; }
+.side small { display: block; font-size: 15px; letter-spacing: .12em; line-height: 1; }
+#progress { position: absolute; top: 88px; width: 100%; text-align: center; font-size: 19px; text-shadow: 0 1px 8px #000c; }
+#shout { position: absolute; top: 15%; width: 100%; }
+#meme { width: max-content; max-width: 90%; margin: 10px auto 0; padding: 5px 18px 7px; background: var(--yellow); color: #17251f; font-size: clamp(22px, 2.7vw, 40px); font-weight: 700; line-height: 1.15; visibility: hidden; }
+#meme.on { visibility: visible; animation: pop .28s ease-out; }
+@keyframes pop { from { transform: scale(.6) rotate(-3deg); } 70% { transform: scale(1.06) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { #meme.on { animation: none; } }
+#call { text-align: center; font-size: clamp(34px, 5vw, 72px); font-weight: 700; line-height: 1.05; text-shadow: 0 2px 4px #000b, 0 2px 18px #000b; opacity: 0; transition: opacity .2s; }
 #call.on { opacity: 1; }
 #speed { position: absolute; bottom: 22px; left: 26px; font-size: 26px; text-shadow: 0 1px 8px #000c; }
 #tools { position: absolute; right: 20px; bottom: 18px; display: flex; gap: 8px; pointer-events: auto; }
@@ -53,4 +65,4 @@ h1 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1; letter-spacing: -.01em
 #overlay > div { background: var(--deep); border-radius: 14px; padding: 32px 38px; max-width: 580px; display: grid; gap: 16px; }
 #overlay h2 { font-size: 46px; line-height: 1.05; } #overlay p { font-size: 20px; white-space: pre-line; }
 #offline { position: fixed; bottom: 0; width: 100%; background: #b3301f; text-align: center; padding: 10px; }
-@media (max-width: 900px) { .side { min-width: 0; } .side span { max-width: 26vw; font-size: 17px; } #lobby { align-content: flex-start; } }
+@media (max-width: 900px) { .side { min-width: 0; } .side span { max-width: 26vw; font-size: 17px; } #lobby { align-content: flex-start; } #games { grid-template-columns: 1fr 1fr; } }

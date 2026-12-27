@@ -23,4 +23,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #racket.now { background: #f6d743; color: #15251f; }
 #racket.now .quiet { color: #15251f; background: #0002; }
 #racket.now .primary { background: #15251f; color: #fff; }
-footer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+select { font: inherit; font-size: 17px; border: 0; border-radius: 10px; padding: 12px; background: #fff; color: #0c2a25; min-width: 0; }
+#hint { max-width: 32ch; }
+footer { display: flex; gap: 8px; } footer button { flex: 1; }

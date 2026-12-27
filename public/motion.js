@@ -25,38 +25,58 @@ export const toPlayer = (v, [fx, fy]) => [v[0] * fy - v[1] * fx, v[2], v[0] * fx
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/** What the tip of the racket did between two moments: stroke kind and left-right direction. */
+export function readStroke(from, to) {
+  const right = to[0] - from[0], up = to[1] - from[1], len = Math.hypot(right, up, to[2] - from[2]) || 1;
+  // Direction is where the swing travels sideways, not where the racket happens to point.
+  const across = right / len, a = Math.abs(across) < 0.14 ? 0 : Math.sign(across) * (Math.abs(across) - 0.14) / 0.5;
+  const steep = up / len;
+  // A level sweep is a flat drive unless the racket started clearly high or low.
+  const kind = Math.abs(steep) < 0.38 && Math.abs(from[1]) < 0.55 ? 'flat' : from[1] * 0.5 - steep > 0 ? 'over' : 'under';
+  return { kind, aim: clamp(a, -1, 1) };
+}
+
 export class SwingDetector {
   constructor(sensitivity = 1) { this.sensitivity = sensitivity; this.reset(); }
-  reset() { this.history = []; this.active = null; this.armed = true; this.quietUntil = 0; }
+  reset() { this.history = []; this.active = null; this.held = null; this.armed = true; this.quietUntil = 0; }
 
-  /** t in ms, rot in deg/s, shaft in right/up/forward. Returns a swing once, near its fastest point. */
+  /** t in ms, rot in deg/s, shaft in right/up/forward. Returns a swing once, just after its fastest point.
+   *  `ago` is how long the swing was held back (ms) while checking that it was not a wind-up. */
   feed(t, rot, shaft) {
     this.history.push({ t, shaft });
     while (this.history.length > 2 && t - this.history[0].t > 400) this.history.shift();
     rot *= this.sensitivity;
 
     if (!this.active) {
-      if (rot < 170) this.armed = true;
-      if (!this.armed || t < this.quietUntil || rot < 260) return null;
-      const from = this.history.find(h => t - h.t <= 130) ?? this.history[0];
+      if (rot < 160) this.armed = true;
+      if (this.held && t - this.held.t > 170) { // nothing followed, so it was the real swing
+        const { t: at, swing } = this.held; this.held = null; this.armed = rot < 160;
+        return { ...swing, ago: Math.round(t - at) };
+      }
+      if (!this.armed || t < this.quietUntil || rot < 200) return null;
+      const from = this.history.find(h => t - h.t <= 110) ?? this.history[0];
       this.active = { t, peak: rot, from: from.shaft };
       return null;
     }
     const s = this.active;
     s.peak = Math.max(s.peak, rot);
-    if (rot > s.peak * 0.82 && t - s.t < 120) return null;
+    // Wait until the swing is slowing down: by then its direction is clear.
+    if (rot > s.peak * 0.72 && t - s.t < 150) return null;
 
     this.active = null;
-    if (s.peak < 330) return null;                                   // a wobble
-    if (shaft[2] - s.from[2] < -0.35 && s.peak < 900) return null;    // the wind-up before a swing
+    if (s.peak < 270) return null;                                   // a wobble
+    const swing = { ...readStroke(s.from, shaft), power: clamp((s.peak - 250) / 560, 0.05, 1) };
+    if (s.peak < 750 && s.from[2] > 0.72 && shaft[2] < s.from[2]) {
+      // It began pointing at the screen: a sweep to the side, or only the wind-up. Raising the racket
+      // back is always a wind-up. Otherwise wait a moment to see whether a swing follows.
+      if (s.peak > 380 && !(shaft[1] - s.from[1] > 0.3)) this.held = { t, swing };
+      this.armed = false; // speed must drop before the next swing starts
+      return null;
+    }
+    if (shaft[2] - s.from[2] < -0.35 && s.peak < 750) return null;    // the wind-up before a swing
+    this.held = null;
     this.armed = false;
-    this.quietUntil = t + 380;
-    const rise = shaft[1] - s.from[1];
-    const flat = Math.hypot(shaft[0], shaft[2]);
-    return {
-      kind: s.from[1] * 0.6 - rise * 0.5 > 0 ? 'over' : 'under',
-      power: clamp((s.peak - 300) / 800, 0.05, 1),
-      aim: flat < 0.3 ? 0 : clamp(shaft[0] / flat * 1.3, -1, 1),
-    };
+    this.quietUntil = t + 330;
+    return swing;
   }
 }

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "3D badminton on a big screen, with phones as rackets",
+  "description": "Seven 3D sports on a big screen, with phones as rackets",
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
