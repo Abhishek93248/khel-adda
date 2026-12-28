@@ -1,5 +1,6 @@
 // Serves the big-screen page (http, this computer) and the phone page (https, Wi-Fi),
-// and relays messages between them. The match itself runs in the big-screen page.
+// and relays messages between them. The match itself runs in one big-screen page, the host; every other
+// computer that opens the shared link is a viewer and gets a copy of what the host sends.
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
@@ -17,6 +18,7 @@ const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 4443);
 // Set when hosted: the host provides https, so no home-made certificate is needed. Render sets its own variable.
 const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
 const MAX_PHONES = 4;
+const MAX_VIEWERS = 8;
 const MAX_ROOMS = 500;
 const REJOIN_MS = 30_000;
 const POLL_TIMEOUT_MS = 4_000;
@@ -38,10 +40,11 @@ function lanAddresses() {
   return found.sort((a, b) => b.score - a.score);
 }
 
+/** base: the address for phones. view: the one for other computers, which need no certificate. */
 function joinBases() {
-  if (PUBLIC_URL) return [{ label: PUBLIC_URL, base: PUBLIC_URL }];
-  const list = lanAddresses().map(a => ({ label: `${a.name} (${a.address})`, base: `https://${a.address}:${HTTPS_PORT}` }));
-  return list.length ? list : [{ label: 'This computer only', base: `https://localhost:${HTTPS_PORT}` }];
+  if (PUBLIC_URL) return [{ label: PUBLIC_URL, base: PUBLIC_URL, view: PUBLIC_URL }];
+  const list = lanAddresses().map(a => ({ label: `${a.name} (${a.address})`, base: `https://${a.address}:${HTTPS_PORT}`, view: `http://${a.address}:${PORT}` }));
+  return list.length ? list : [{ label: 'This computer only', base: `https://localhost:${HTTPS_PORT}`, view: `http://localhost:${PORT}` }];
 }
 
 /* ---------- certificate: phones only expose motion sensors over https ---------- */
@@ -73,7 +76,7 @@ async function certificate() {
 }
 
 /* ---------- rooms ---------- */
-const rooms = new Map(); // code -> { code, key, display, phones: Map(token -> phone), closeTimer }
+const rooms = new Map(); // code -> { code, key, display, viewers: Map(screen id -> socket), phones: Map(token -> phone), closeTimer }
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 function newRoom(saved) {
@@ -81,12 +84,25 @@ function newRoom(saved) {
   let code = saved?.code;
   if (!code) do code = Array.from({ length: 4 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
   while (rooms.has(code));
-  const room = { code, key: saved?.key ?? randomBytes(16).toString('hex'), display: null, phones: new Map(), closeTimer: null };
+  const room = { code, key: saved?.key ?? randomBytes(16).toString('hex'), display: null, viewers: new Map(), phones: new Map(), closeTimer: null };
   rooms.set(code, room);
   return room;
 }
 
 const toDisplay = (room, msg) => { if (room.display?.readyState === 1) room.display.send(JSON.stringify(msg)); };
+function toViewers(room, text, only) {
+  for (const [id, ws] of room.viewers) {
+    if ((only && id !== only) || ws.readyState !== 1) continue;
+    if (ws.bufferedAmount > 2e6) ws.close(1013, 'slow'); else ws.send(text); // it reconnects and gets a fresh copy
+  }
+}
+const screensOf = room => [room.display?.sid, ...room.viewers.keys()].filter(Boolean);
+/** Everybody learns which computers are watching; the host also learns who just arrived and needs a full copy. */
+function tellScreens(room, fresh) {
+  const screens = screensOf(room);
+  toDisplay(room, { t: 'screens', screens, fresh });
+  toViewers(room, JSON.stringify({ t: 'screens', screens }));
+}
 
 function toPhone(phone, msg) {
   if (phone.ws) { if (phone.ws.readyState === 1) phone.ws.send(JSON.stringify(msg)); }
@@ -112,10 +128,11 @@ function joinPhone(msg, ws) {
   phone.ws = ws;
   phone.queue = [];
   phone.name = cleanName(msg.name);
+  phone.screen = /^[a-f0-9]{8}$/.test(msg.screen) ? msg.screen : ''; // the computer whose code was scanned
   phone.online = true;
   phone.seen = Date.now();
   toPhone(phone, { t: 'ok', id: phone.id });
-  toDisplay(room, { t: 'join', id: phone.id, name: phone.name });
+  toDisplay(room, { t: 'join', id: phone.id, name: phone.name, screen: phone.screen });
   return { phone };
 }
 
@@ -147,39 +164,80 @@ function closeRoom(room) {
     toPhone(phone, { t: 'closed' });
     phone.ws?.close();
   }
+  for (const ws of room.viewers.values()) ws.close();
   rooms.delete(room.code);
 }
 
+const roomInfo = (room, ws, role) => ({
+  t: 'room', role, code: room.code, sid: ws.sid, bases: joinBases(), hosted: !!PUBLIC_URL, screens: screensOf(room),
+  ...(role === 'host' && { key: room.key, phones: [...room.phones.values()].map(p => ({ id: p.id, name: p.name, online: p.online, screen: p.screen })) }),
+});
+function makeHost(room, ws) {
+  clearTimeout(room.closeTimer);
+  room.viewers.delete(ws.sid);
+  room.display = ws;
+  toDisplay(room, roomInfo(room, ws, 'host'));
+  tellScreens(room);
+}
+
+/** A computer opened the page: with its key it hosts its own room again, with a shared link it watches that room. */
 function attachDisplay(ws, msg) {
-  let room = rooms.get(msg.room);
-  if (!room || room.key !== msg.key) {
+  let room = rooms.get(String(msg.room ?? '').toUpperCase());
+  const mine = !!room && room.key === msg.key, page = String(msg.page ?? '');
+  const twin = ws2 => ws2 && page && ws2.page === page; // the same page reconnecting, whose old connection may still look alive
+  ws.page = page;
+  const used = room ? [room.display, ...room.viewers.values()].filter(o => o && o.readyState === 1 && !twin(o)).map(o => o.sid) : [];
+  ws.sid = /^[a-f0-9]{8}$/.test(msg.sid) && !used.includes(msg.sid) ? msg.sid : randomBytes(4).toString('hex');
+  if (room && (msg.watch || mine) && !(mine && (!room.display || room.display.readyState !== 1 || twin(room.display) || !msg.page))) {
+    if (!room.display) { makeHost(room, ws); return room; } // nobody is running this game any more
+    const old = room.viewers.get(ws.sid);
+    if (!old && room.viewers.size >= MAX_VIEWERS) { ws.send(JSON.stringify({ t: 'none', why: 'This game already has the most screens it can take.' })); ws.close(); return null; }
+    room.viewers.set(ws.sid, ws);
+    if (old) old.close(4001, 'replaced');
+    ws.send(JSON.stringify(roomInfo(room, ws, 'viewer')));
+    tellScreens(room, ws.sid);
+    return room;
+  }
+  if (!mine) {
     // After a server restart the big screen brings its old room back under the same code.
     const valid = !room && /^[A-Z]{4}$/.test(msg.room) && /^[a-f0-9]{32}$/.test(msg.key);
+    if (msg.watch && !valid) { ws.send(JSON.stringify({ t: 'none' })); ws.close(); return null; }
     room = newRoom(valid ? { code: msg.room, key: msg.key } : null);
     if (!room) { ws.close(1013, 'full'); return null; }
   }
-  clearTimeout(room.closeTimer);
-  if (room.display && room.display !== ws) room.display.close(4001, 'replaced');
-  room.display = ws;
-  toDisplay(room, {
-    t: 'room', code: room.code, key: room.key, bases: joinBases(), hosted: !!PUBLIC_URL,
-    phones: [...room.phones.values()].map(p => ({ id: p.id, name: p.name, online: p.online })),
-  });
+  const old = room.display;
+  makeHost(room, ws);
+  if (old && old !== ws) old.close(4001, 'replaced');
   return room;
 }
 
+function detachDisplay(room, ws) {
+  if (room.display === ws) {
+    room.display = null;
+    // Another computer already has the whole game, so it carries on from there.
+    const next = [...room.viewers.values()].find(v => v.readyState === 1);
+    if (next) return makeHost(room, next);
+    clearTimeout(room.closeTimer);
+    room.closeTimer = setTimeout(() => closeRoom(room), 60_000);
+  } else if (room.viewers.get(ws.sid) === ws) { room.viewers.delete(ws.sid); tellScreens(room); }
+}
+
 /* ---------- websocket ---------- */
-const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 1_000_000 });
 wss.on('connection', ws => {
   let room = null, phone = null;
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });
   ws.on('error', () => {});
   ws.on('message', raw => {
+    if (raw.length > 4096 && !(room && room.display === ws)) return ws.close(1009, 'too big'); // only a host has much to say
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
-    if (room) {
+    if (room && room.display !== ws) {
+      if (msg.t === 'act' && Array.isArray(msg.a) && room.viewers.get(ws.sid) === ws) toDisplay(room, { t: 'act', id: ws.sid, a: msg.a });
+    } else if (room) {
+      if (msg.t === 'see') toViewers(room, JSON.stringify(msg.m), msg.id);
       if (msg.t === 'all') for (const p of room.phones.values()) toPhone(p, msg.m);
       if (msg.t === 'to') for (const p of room.phones.values()) if (p.id === msg.id) toPhone(p, msg.m);
     } else if (phone) {
@@ -193,10 +251,7 @@ wss.on('connection', ws => {
   });
   ws.on('close', () => {
     if (phone && phone.ws === ws) dropPhone(phone);
-    if (room && room.display === ws) {
-      room.display = null;
-      room.closeTimer = setTimeout(() => closeRoom(room), 60_000);
-    }
+    if (room) detachDisplay(room, ws);
   });
 });
 const heartbeat = setInterval(() => {
@@ -213,7 +268,7 @@ const pollReaper = setInterval(() => {
 }, 1000);
 
 /* ---------- http ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const VENDOR = new Set(['three.module.js', 'three.core.js']);
 
 function send(res, status, body, type = 'text/plain; charset=utf-8') {
@@ -251,11 +306,12 @@ async function handle(req, res) {
     const room = rooms.get(url.searchParams.get('room'));
     const base = joinBases()[Number(url.searchParams.get('net')) || 0];
     if (!room || !base) return send(res, 404, 'no such room');
-    const svg = await QRCode.toString(`${base.base}/play?room=${room.code}`, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
+    const svg = await QRCode.toString(`${base.base}/play?room=${room.code}${/^[a-f0-9]{8}$/.test(url.searchParams.get('s')) ? `&s=${url.searchParams.get('s')}` : ''}`, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
     return send(res, 200, svg, TYPES['.svg']);
   }
   let file;
-  if (url.pathname.startsWith('/vendor/')) {
+  if (/^\/voice\/[a-z0-9]+-[a-z0-9]+\.mp3$/.test(url.pathname)) file = path.join(ROOT, 'public', url.pathname);
+  else if (url.pathname.startsWith('/vendor/')) {
     const name = url.pathname.slice(8);
     if (!VENDOR.has(name)) return send(res, 404, 'not found');
     file = path.join(ROOT, 'node_modules/three/build', name);

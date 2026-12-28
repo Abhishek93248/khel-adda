@@ -8,6 +8,9 @@ export const KINDS = [
   { name: 'Normal ball', kg: 6.5, pace: 1, hook: 1 }, { name: 'Bhaari ball', kg: 10, pace: 0.84, hook: 0.45, note: 'Heavy: smashes through, hardly curves' },
   { name: 'Jalebi ball', kg: 5, pace: 1.02, hook: 2.1, note: 'Light: curves like a jalebi' }, { name: 'Diwali bomb', kg: 6, pace: 0.9, hook: 0.7, bomb: true, note: 'Explodes on the first pin. One per match!' },
 ];
+// What is different about a frame. gate: an auto crosses the lane. gold: one golden pin is worth 5 extra. oil: slippery for longer, then it bites hard.
+export const TWISTS = [{ text: '' }, { gold: true, text: 'Golden pin: 5 extra' }, { gate: true, text: 'An auto crosses the lane. Time it!' }, { oil: true, text: 'Oily lane: the ball curves late' }, { gate: true, gold: true, text: 'Auto and a golden pin' }];
+export const GATE = { z: -LANE.length * 0.5, half: 0.3, deep: 0.17 };
 /** Usual ten-pin scoring for any number of frames; unfinished bonuses count what is known so far. */
 export function tenpin(frames, total) {
   const rolls = frames.flat(); let at = 0, sum = 0;
@@ -71,13 +74,13 @@ export class Pins {
 export class Bowling extends Contest {
   constructor(o) {
     super(o); this.frames = { short: 3, normal: 5, long: 10 }[o.length] ?? 5; this.turn = 0; this.stats = { strikes: {} };
-    for (const p of this.players) { p.frames = []; p.kind = 0; p.bombs = 1; }
+    for (const p of this.players) { p.frames = []; p.kind = 0; p.bombs = 1; p.bonus = 0; }
     this.ball = { x: 0, y: LANE.ball, z: 0, vx: 0, vy: 0, vz: 0 }; this.begin();
   }
   begin() {
     const n = this.players.length; if (this.turn >= n * this.frames) return this.finish();
-    this.frame = Math.floor(this.turn / n); this.bowler = this.players[this.turn % n]; this.bowler.frames.push([]); this.active = [this.bowler]; this.pins = new Pins(); this.ready();
-    if (this.turn % n === 0) this.emit('call', { text: this.frame === this.frames - 1 ? 'Last frame' : `Frame ${this.frame + 1}` });
+    this.frame = Math.floor(this.turn / n); this.bowler = this.players[this.turn % n]; this.bowler.frames.push([]); this.active = [this.bowler]; this.pins = new Pins(); this.twist = TWISTS[this.frame % TWISTS.length]; this.gold = this.twist.gold ? Math.floor(this.rng() * 10) : -1; this.gateX = -2; this.gateHit = -9; this.ready();
+    if (this.turn % n === 0) this.emit('call', { text: `${this.frame === this.frames - 1 ? 'Last frame' : `Frame ${this.frame + 1}`}${this.twist.text ? `. ${this.twist.text}` : ''}` });
   }
   ready() {
     this.players.forEach((p, i) => { Object.assign(p, { vx: 0, vz: 0, y: 0, anim: null, side: 1, face: undefined }); if (p === this.bowler) Object.assign(p, { x: -0.32, z: 1.9, px: 0, py: 0, roll: 0, trail: [] }); else Object.assign(p, { x: 1.75 + (i % 2) * 0.7, z: 3.1 - i * 0.55, face: -0.9 }); });
@@ -91,6 +94,7 @@ export class Bowling extends Contest {
     return ['throw', 'flight'].includes(this.state) ? { title: 'Steer it!', hint: 'Tilt left or right while the ball rolls.', mode: 'free', spring: true } : { title: 'Wait for the pins', hint: '' };
   }
   tap(id) { const p = this.bowler; if (id !== p.id || this.state !== 'aim') return; do p.kind = (p.kind + 1) % KINDS.length; while (KINDS[p.kind].bomb && !p.bombs); this.emit('pick', { id, text: this.kind.name, note: this.kind.note ?? 'Steady and balanced' }); }
+  get steers() { return ['throw', 'flight'].includes(this.state); }
   get line() { return (this.bowler.px ?? 0) * 0.62; }
   get spin() { const r = this.bowler.roll ?? 0; return Math.abs(r) < 0.14 ? 0 : r; }
   swing(id, s) {
@@ -100,14 +104,17 @@ export class Bowling extends Contest {
   }
   roll(x, power, spin) { const p = this.bowler; this.throwing = { x: clamp(x + this.gauss() * 0.02, -0.75, 0.75), power, spin }; this.go('throw'); this.letGo = this.t + 0.62; this.act(p, 'roll', this.letGo); this.emit('swing', { id: p.id, kind: 'under', power }); }
   /** Oil on the first part of the lane lets the ball slide; after it the spin bites and the ball curves. */
-  bend(z, spin) { const f = -z / LANE.length; return spin * this.kind.hook * (f < 0.45 ? 0.12 : 1.15 * Math.min(1, (f - 0.45) / 0.2)); }
+  bend(z, spin) { const f = -z / LANE.length, dry = this.twist.oil ? 0.62 : 0.45; return spin * this.kind.hook * (f < dry ? 0.12 : (this.twist.oil ? 2.3 : 1.15) * Math.min(1, (f - dry) / 0.2)); }
+  /** Where the auto is at a moment: it drives to and fro across the lane and waits a little at each side. */
+  gateAt(t) { return clamp(Math.sin(t * 1.15) * 2.4, -1.5, 1.5); }
   launch(x, power) { const v = (5 + 2.4 * power) * this.kind.pace; return { x: x * 0.4, z: 0.1, vz: -v, vx: (x - x * 0.4) / (LANE.length * 0.8 / v) }; }
   /** The dots on the lane. */
   preview(n = 18) { const b = this.launch(this.line, 0.5), out = [], h = 0.05; let k = 0; for (let t = 0; b.z > -LANE.length + 0.3 && t < 5; t += h) { b.vx += (this.bend(b.z, this.spin) - b.vx * 0.12) * h; b.x += b.vx * h; b.z += b.vz * h; if (-b.z >= k * LANE.length / n) { out.push([b.x, b.z]); k++; } } return out; }
   step(dt) {
     const b = this.ball, p = this.bowler;
+    if (this.twist.gate && this.t - this.gateHit > 1.6) this.gateX = this.gateAt(this.t);
     if (this.state === 'aim') {
-      if (p.bot && this.stateT > 1.5) { const left = this.pins.list.filter(q => !q.gone), t = left.length === 10 ? 0.075 * (this.rng() < 0.5 ? 1 : -1) : left.reduce((a, q) => a + q.p[0], 0) / left.length; p.kind = p.bombs && this.frame === this.frames - 1 && left.length === 10 && this.rng() < 0.5 ? 3 : 0; this.roll(t + this.gauss() * 0.13 * this.level, 0.4 + this.rng() * 0.5, 0); }
+      if (p.bot && this.stateT > 1.5 && (!this.twist.gate || this.stateT > 7 || Math.abs(this.gateAt(this.t + 0.62 + 1.25)) > 1.05)) { const left = this.pins.list.filter(q => !q.gone), t = left.length === 10 ? 0.075 * (this.rng() < 0.5 ? 1 : -1) : left.reduce((a, q) => a + q.p[0], 0) / left.length; p.kind = p.bombs && this.frame === this.frames - 1 && left.length === 10 && this.rng() < 0.5 ? 3 : 0; this.roll(t + this.gauss() * 0.13 * this.level, 0.4 + this.rng() * 0.5, 0); }
       else if (this.stateT > 25) this.roll(this.line, 0.5, 0);
     } else if (this.state === 'throw') {
       const f = clamp(1 - (this.letGo - this.t) / 0.62, 0, 1); p.vz = f < 0.8 ? -2.1 : 0; p.z += p.vz * dt; Object.assign(b, { x: p.x + 0.3, z: p.z - 0.2, y: 0.5 });
@@ -128,6 +135,8 @@ export class Bowling extends Contest {
     const steer = p.bot || b.gutter ? 0 : clamp(Math.abs(p.roll ?? 0) > Math.abs(p.px ?? 0) ? p.roll : p.px ?? 0, -1, 1) * 0.55 * Math.sqrt(this.kind.hook) * clamp((this.stateT - 0.25) * 2.5, 0, 1); // a nudge after the throw
     for (let i = 0; i < n; i++) {
       const z = k.p[2], before = z > -LANE.length + 0.3;
+      if (this.twist.gate && !b.gutter && this.t - this.gateHit > 1.6 && Math.abs(z - GATE.z) < GATE.deep + LANE.ball && Math.abs(k.p[0] - this.gateX) < GATE.half + LANE.ball) { // the heavy ball and the bomb push it aside, the others bounce off
+        const strong = this.kind.kg >= 10, side = Math.sign(k.p[0] - this.gateX) || 1; this.gateHit = this.t; k.v[0] += side * (strong ? 0.12 : 0.75); k.v[2] *= strong ? 0.92 : 0.72; this.emit('blocked', { id: p.id, strong }); }
       if (!b.gutter && before) k.v[0] += (this.bend(z, s.spin) + steer - k.v[0] * 0.12) * h;
       if (!b.gutter && Math.abs(k.p[0]) > LANE.half && z > -LANE.length - LANE.deck) { if (before) { b.gutter = true; this.emit('gutter', { id: p.id }); } else k.p[0] = clamp(k.p[0], -LANE.wall + LANE.ball, LANE.wall - LANE.ball); }
       if (b.gutter) { k.v[0] = 0; k.p[0] += (Math.sign(k.p[0]) * (LANE.half + 0.14) - k.p[0]) * h * 14; k.p[1] += (0.03 - k.p[1]) * h * 14; }
@@ -138,7 +147,7 @@ export class Bowling extends Contest {
         if (this.pins.hit && !this.met) { this.met = true; this.slow = true; this.slowT = 0; this.emit('impact', { id: p.id, x: k.p[0], z: k.p[2], bomb: !!this.kind.bomb }); if (this.kind.bomb) { this.boom = { t: this.t, x: k.p[0], z: k.p[2] }; p.bombs--; this.pins.blast(k.p[0], k.p[2] - 0.12, 6.5); } }
       }
     }
-    for (const q of this.pins.list) if (!q.down && !q.gone && (q.up[1] < 0.72 || q.p[1] < 0.02)) { q.down = true; this.emit('knock', { n: this.pins.list.filter(x => x.down && !x.gone).length }); }
+    for (const q of this.pins.list) if (!q.down && !q.gone && (q.up[1] < 0.72 || q.p[1] < 0.02)) { q.down = true; if (q.i === this.gold) { this.gold = -1; p.bonus += 5; this.emit('gold', { id: p.id, x: q.p[0], z: q.p[2] }); } this.emit('knock', { n: this.pins.list.filter(x => x.down && !x.gone).length }); }
     Object.assign(b, { x: k.p[0], y: k.p[1], z: k.p[2], vx: k.v[0], vy: 0, vz: k.v[2] });
     if (this.slow && (this.slowT += real) > 1.5) this.slow = false;
     const past = b.z < -LANE.length - 1.3 || this.stateT > 9 || (this.boom && this.t - this.boom.t > 0.5), moving = this.pins.list.some(q => !q.asleep && !q.gone && q.p[1] > -0.2);
@@ -146,7 +155,7 @@ export class Bowling extends Contest {
   }
   count() {
     const p = this.bowler, f = p.frames.at(-1), here = this.pins.list.filter(q => !q.gone); for (const q of here) if (q.up[1] < 0.9 || q.p[1] < 0.05) q.down = true;
-    const n = here.filter(q => q.down).length; this.met = false; this.slow = false; f.push(n); p.points = tenpin(p.frames, this.frames);
+    const n = here.filter(q => q.down).length; this.met = false; this.slow = false; f.push(n); p.points = tenpin(p.frames, this.frames) + p.bonus;
     const key = n === 10 && here.length === 10 ? 'strike' : n === here.length ? 'spare' : n === 0 ? 'none' : 'pins'; if (key === 'strike') this.stats.strikes[p.name] = (this.stats.strikes[p.name] ?? 0) + 1;
     const left = here.filter(q => !q.down).map(q => q.i), split = key === 'pins' && f.length === 1 && left.length > 1 && left.length < 4 && !left.includes(0) && Math.max(...left.map(i => RACK[i].x)) - Math.min(...left.map(i => RACK[i].x)) > 0.6;
     p.anim = { name: key === 'strike' || key === 'spare' ? 'cheer' : n < 3 ? 'sad' : 'clap', at: this.t, hold: true }; this.go('result'); this.emit('pins', { id: p.id, n, key: split ? 'split' : key });
@@ -158,6 +167,6 @@ export class Bowling extends Contest {
     if (clear) this.pins = new Pins(); else for (const q of this.pins.list) if (q.down) q.gone = true; else { const h = RACK[q.i]; Object.assign(q, { p: [h.x, COM, h.z], q: [0, 0, 0, 1], up: [0, 1, 0], v: [0, 0, 0], w: [0, 0, 0], asleep: true, balls: null }); }
     this.ready();
   }
-  note() { return this.state === 'over' ? '' : `Frame ${this.frame + 1} of ${this.frames}, ball ${this.bowler.frames.at(-1).length + (['aim', 'throw', 'flight'].includes(this.state) ? 1 : 0)}${this.state === 'aim' && !this.bowler.bot ? `  |  ${this.kind.name} (tap to change)` : ''}`; }
+  note() { return this.state === 'over' ? '' : `Frame ${this.frame + 1} of ${this.frames}, ball ${this.bowler.frames.at(-1).length + (['aim', 'throw', 'flight'].includes(this.state) ? 1 : 0)}${this.state === 'aim' && !this.bowler.bot ? `  |  ${this.kind.name} (tap to change)` : ''}${this.twist.text ? `  |  ${this.twist.text}` : ''}`; }
   summary() { const [n, k] = Object.entries(this.stats.strikes).sort((a, b) => b[1] - a[1])[0] ?? []; return k ? `Most strikes: ${n}, ${k}` : ''; }
 }

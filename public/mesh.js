@@ -17,7 +17,7 @@ export function mergeStatic(root, { shadows = false, cell = 0 } = {}) {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert(), sets = new Map(), gone = [];
   root.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || o.userData.keep) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isPoints || o.userData.keep) return;
     const m = o.material; if (Array.isArray(m) || m.map || m.transparent || m.isShaderMaterial) { o.matrixAutoUpdate = false; o.updateMatrix(); o.castShadow = shadows; return; }
     const e = o.matrixWorld.elements, key = (m.isMeshBasicMaterial ? 'basic' : 'lit') + (cell ? ` ${Math.round(e[12] / cell)} ${Math.round(e[14] / cell)}` : ''); if (!sets.has(key)) sets.set(key, []); sets.get(key).push(o); gone.push(o);
   });

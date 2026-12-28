@@ -11,7 +11,7 @@ test('every page script parses, and everything it imports exists', () => {
     assert.equal(r.status, 0, `${f}: ${r.stderr}`);
     for (const [, names, from] of src.matchAll(/import \{([^}]+)\} from '\.?\/([a-z]+\.js)'/g)) {
       const target = fs.readFileSync(new URL(from, dir), 'utf8');
-      for (const n of names.split(',').map(s => s.trim())) assert.match(target, new RegExp(`export (function|class) ${n}\\b|export (const|let) ([^;\\n]*, )?${n}\\b|export \\{[^}]*\\b${n}\\b`), `${f} imports ${n} from ${from}`);
+      for (const n of names.split(',').map(s => s.trim())) assert.match(target, new RegExp(`export (async function|function|class) ${n}\\b|export (const|let) ([^;\\n]*, )?${n}\\b|export \\{[^}]*\\b${n}\\b`), `${f} imports ${n} from ${from}`);
     }
   }
 });

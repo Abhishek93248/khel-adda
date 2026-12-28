@@ -49,3 +49,10 @@ test('kites: yanking only cuts a string that is crossed', () => {
 test('ten-pin scoring', () => {
   assert.equal(tenpin([[10], [10], [10, 10, 10]], 3), 90); assert.equal(tenpin([[7, 3], [4, 2]], 5), 20); assert.equal(tenpin([[3, 4], [10], [2, 5]], 5), 31);
 });
+test('new tricks: Chakri, neat dodge, Agni baan, shield, passenger, golden pin and coins', () => {
+  const b = make(Brawl, 2, 1, 2); until(b, 'fight'); const [x, y] = b.players; b.dropAt = 1e9; for (let i = 0; i < 3; i++) { Object.assign(x, { x: 0, z: 0, kx: 0, kz: 0, stun: 0, hitting: null }); Object.assign(y, { x: 0, z: -1.2, y: 0, hurt: 0, kx: 0, kz: 0, stun: 0 }); b.swing('p0', { kind: 'flat', power: 0.6 }); run(b, 0.8); } assert.equal(x.spin, true);
+  const a = make(Archery, 2, 1, 2); until(a, 'shoot'); a.swing('p0', { kind: 'under', power: 0.5 }); assert.equal(a.players[0].fire, true); const T = a.players[0].targets[0]; a.windBase = a.wind = 0; a.angles = p => ({ yaw: 0, pitch: Math.atan2(T.y - 1.62 - a.dropAt(a.now.d), a.now.d) }); a.tap('p0'); run(a, 1); a.tap('p0'); const hit = run(a, 1.5).find(e => e.type === 'arrow' && e.id === 'p0'); assert.equal(hit.n, hit.base * 2); assert.equal(a.players[0].agni, 0);
+  const r = make(Rickshaw, 2, 5, 2); until(r, 'race'); r.things = []; const [p, q] = r.players; Object.assign(q, { s: p.s + 12, d: p.d, shield: 5 }); p.item = 'chappal'; r.swing('p0', { kind: 'over', power: 0.8 }); assert.ok(run(r, 2).some(e => e.type === 'shielded')); assert.equal(q.spin, 0);
+  p.fare = { to: p.s + 5, d: p.d }; p.nitro = 0; assert.ok(run(r, 3).some(e => e.type === 'paid')); assert.ok(p.nitro > 0.5);
+  const g = make(Golf, 2, 1, 2); until(g, 'play'); const w = g.players[0]; g.coins = [{ x: w.ball.x, z: w.ball.z - 1, got: false }]; const n = w.points; g.swing('p0', { kind: 'under', power: 0.4 }); run(g, 2); assert.equal(w.points, n + 1);
+});

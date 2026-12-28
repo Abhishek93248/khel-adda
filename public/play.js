@@ -1,4 +1,4 @@
-import { poseFromAngles, headingOf, toPlayer, SwingDetector } from '/motion.js';
+import { poseFromAngles, headingOf, toPlayer, recentre, SwingDetector } from '/motion.js';
 import { gesture } from '/gesture.js';
 
 const $ = id => document.getElementById(id);
@@ -22,7 +22,7 @@ function show(id) { screen = id; for (const s of ['join', 'grip', 'racket']) $(s
 
 /* ---------- connection: websocket, or polling if the phone refuses it ---------- */
 let ws = null, polling = false, outbox = [], retry = 0, everOpen = false;
-const hello = () => ({ t: 'hello', room, token, name });
+const hello = () => ({ t: 'hello', room, token, name, screen: new URLSearchParams(location.search).get('s') ?? '' }); // whose code was scanned
 
 function send(msg) {
   if (polling) { if (outbox.length < 60) outbox.push(msg); }
@@ -132,12 +132,13 @@ function thwack(hard) {
 }
 
 /* ---------- motion ---------- */
-let rate = 0;
+let rate = 0, lastTurn = 0;
 function onOrientation(e) {
   if (e.alpha === null || e.beta === null) return;
   pose = poseFromAngles(e.alpha, e.beta, e.gamma || 0);
   sawMotion = true;
-  const now = performance.now();
+  const now = performance.now(), gap = Math.min(0.1, (now - lastTurn) / 1000); lastTurn = now;
+  if (screen === 'racket' && !touch && acting2()) heading = recentre(heading, pose, gap, { point: info.learn ? info.learn.move === 'point' : !!info.task?.mode, calm: rate < 60 });
   if (screen === 'racket' && !touch && acting2() && now - lastPoseSent > 33) {
     lastPoseSent = now;
     const r = v => toPlayer(v, heading).map(x => Math.round(x * 100) / 100);
@@ -148,13 +149,15 @@ function onMotion(e) {
   const r = e.rotationRate;
   if (!r || r.alpha === null || !pose || screen !== 'racket' || touch) return;
   rate = Math.hypot(r.alpha, r.beta, r.gamma);
-  const s = detector.feed(performance.now(), rate, toPlayer(pose.shaft, heading));
-if (s) swung(s);
+  const s = detector.feed(performance.now(), rate, toPlayer(pose.shaft, heading), toPlayer(pose.normal, heading));
+  if (s) swung(s);
 }
 /** A finished swing or swipe. */
 function swung(s) { toGame({ t: 'swing', ...s, touch }); if (info.screen === 'learn') power(s.power); else if (info.screen !== 'play') practice(s); }
+let lastSeen = null;
 /** Shows how a swing was read, so players can check direction and strength before a match. */
 function practice(s) {
+  const now = performance.now(); if (lastSeen && s.aim * lastSeen.aim < 0 && s.power < lastSeen.power && now - lastSeen.t < 900) return; lastSeen = { t: now, aim: s.aim, power: s.power }; // the arm coming back is not a new swing
   const way = s.aim < -0.12 ? 'to the left' : s.aim > 0.12 ? 'to the right' : 'straight', hard = s.power >= 0.4 ? 'Hard' : s.power > 0.2 ? 'Medium' : 'Gentle';
   flash({ over: s.power >= 0.4 ? 'Smash' : 'Down', under: 'Up', flat: 'Sideways' }[s.kind], `${hard}, ${way}`, 1600);
 }

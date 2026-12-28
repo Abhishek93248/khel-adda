@@ -64,7 +64,7 @@ export const isServe = shot => shot.includes('serve');
 /** Advance the ball one step. Returns 'net' when it hits the net. */
 export function stepShuttle(s, dt = DT, c = COURT) {
   const d = c.drag * Math.hypot(s.vx, s.vy, s.vz);
-  s.vx -= d * s.vx * dt; s.vy -= (G + d * s.vy) * dt; s.vz -= d * s.vz * dt;
+  s.vx -= d * s.vx * dt; if (c.wind) s.vx += c.wind * dt; s.vy -= (G + d * s.vy) * dt; s.vz -= d * s.vz * dt;
   const z0 = s.z, y0 = s.y, x0 = s.x;
   s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
   if (z0 !== 0 && z0 * s.z <= 0) {
@@ -120,7 +120,7 @@ export class Match {
   /** teams: two arrays of 1-2 players { id, name, bot }. */
   constructor({ teams, target = 11, level = 'normal', sport = 'badminton', rng = Math.random }) {
     this.sport = sport;
-    this.c = COURTS[sport];
+    this.c = sport === 'volleyball' ? { ...COURTS[sport], wind: 0 } : COURTS[sport];
     const l = LEVELS[level] ?? LEVELS.normal;
     this.level = { base: l.pace * this.c.pace, pace: l.pace * this.c.pace, window: this.c.window * l.window, botMiss: l.botMiss };
     this.target = target;
@@ -206,6 +206,7 @@ export class Match {
     this.lastOf = [];
     this.stats.rally = 0;
     this.touches = 0;
+    if (this.sport === 'volleyball') { const strong = Math.min(1, (this.score[0] + this.score[1]) / 8); this.c.wind = Math.round((this.rng() * 2 - 1) * (0.5 + 1.3 * strong) * 10) / 10; } // the sea breeze picks up and turns
     const spots = {
       badminton: { server: [0.75, 2.35], mate: [1.3, 4.7], receive: [1.3, 3.7], other: [1.3, 3.7] },
       table: { server: [0.35, 1.95], mate: [0.75, 2.6], receive: [0.3, 2.05], other: [0.8, 2.6] },
@@ -217,7 +218,7 @@ export class Match {
       const [x, z] = spots[p === this.server ? 'server' : p === this.receiver ? 'receive' : p.team === this.serving ? 'mate' : 'other'];
       p.toX = p.side * mine * (this.teams[p.team].length === 1 && this.sport === 'volleyball' && p !== this.server ? 0.01 : x);
       p.toZ = p.side * z;
-      p.swing = null; p.botAt = null; p.jumpAt = -9;
+      p.swing = null; p.botAt = null; p.jumpAt = -9; p.guard = null;
     }
     this.serverReadyAt = this.t + 0.9 * c.pace;
     this.pendingServe = null;
@@ -227,15 +228,44 @@ export class Match {
   /** kind 'over' | 'under' | 'flat', power 0-1, aim -1 (left) to 1 (right). */
   swing(id, { kind, power, aim, ago = 0 }) {
     const p = this.player(id);
-    if (!p || this.t < p.coolUntil) return false;
-    ago = clamp(+ago / 1000 || 0, 0, 0.25) * this.level.pace; // the phone held it back to rule out a wind-up
-    if (ago && this.state === 'rally' && (this.plan?.id !== id || this.plan.at - this.t + ago > 0.3 * this.level.pace)) return false; // it was one
+    const again = p && !p.bot && this.state === 'rally' && p.swing; // a better swing may replace one that has not met the ball yet
+    if (!p || (this.t < p.coolUntil && !again && p.bot)) return false;
+    ago = clamp(+ago / 1000 || 0, 0, 0.5) * this.level.pace; // the phone held it back to rule out a wind-up
+    if (ago && this.state === 'rally' && (this.plan?.id !== id || this.plan.at - this.t + ago > 0.55 * this.level.pace)) return false; // it was one
     const s = { t: this.t, ago, kind: ['under', 'flat'].includes(kind) ? kind : 'over', power: clamp(+power || 0, 0, 1), aim: clamp(+aim || 0, -1, 1) };
+    if (!p.bot) {
+      // Around the real stroke the arm also winds up and comes back, both the other way. Those must not become the shot.
+      const real = this.level.pace, old = p.last; if (old && s.aim * old.aim < 0 && this.t - old.t < 0.9 * real && s.power < old.power * 0.9) return false; // coming back
+      if (this.state === 'rally') {
+        if (p.hitAt && this.t - p.hitAt < 0.5 * real) return false;
+        p.last = { t: this.t, aim: s.aim, power: s.power };
+        const early = this.plan?.id === id ? this.plan.at - (this.t - p.lag * real - ago - 0.1 * real) : 0; // game seconds before the ideal moment
+        if (this.plan?.id !== id && this.lastHitter?.team === p.team && !this.touches) return false;
+        const n = p.tries?.plan === this.plan ? p.tries : p.tries = { plan: this.plan, n: 0, at: -9 }; if (this.t - n.at > 0.3 * real) { n.n++; n.at = this.t; }
+        s.wild = n.n > 3; // a wind-up and a correction are fine, waving non-stop is not
+        if (early > 0.6 * real) return false; // far too early for this ball: the arm getting ready
+        if (again && s.power < again.power * 0.9) return false;
+        s.early = early > 0.14 * real;
+      } else { if (this.t < p.coolUntil && s.power < (old?.power ?? 0)) return false; p.last = { t: this.t, aim: s.aim, power: s.power }; }
+    }
     p.coolUntil = this.t + 0.5 * this.level.pace;
     this.emit('swing', { id, kind: s.kind, power: s.power });
-    if (this.state === 'serve') { if (p === this.server) this.pendingServe = s; } // an early swing serves as soon as it is allowed
+    if (this.state === 'serve') { if (p === this.server) { if (!p.bot && !this.pendingServe) this.serverReadyAt = Math.max(this.serverReadyAt, this.t + 0.28 * this.level.pace); this.pendingServe = s; } } // an early swing serves as soon as it is allowed
     else if (this.state === 'rally') p.swing = s;
     return true;
+  }
+
+  /** Volleyball: run to the net and jump with the other side's spike. It stops a spike but leaves the sand behind open to a tip. */
+  tap(id) {
+    const p = this.player(id), plan = this.plan, foe = plan?.attack && this.player(plan.id); if (this.sport !== 'volleyball' || this.state !== 'rally' || !foe || !p || foe.team === p.team || p.guard) return false;
+    p.guard = { at: plan.at }; p.toX = clamp(this.landingX(plan), -this.c.halfW + 0.4, this.c.halfW - 0.4); p.toZ = p.side * 0.55; p.frozenUntil = 0; this.leap(p, plan.at + 0.1 * this.level.pace); this.emit('dash', { id }); return true;
+  }
+  landingX(plan) { const foe = this.player(plan.id); return foe.toX + foe.side * plan.across; }
+  /** The ball has just passed over the net: is somebody's wall of hands there? */
+  wallAt(b) {
+    if (this.lastShot !== 'spike') return false; const team = 1 - this.lastHitter.team, p = this.teams[team].find(p => p.guard && p.y > 0.12 && Math.abs(p.z) < 1.5 && Math.abs(p.x - b.x) < 0.95 && b.y < 3.35); if (!p) return false;
+    const off = this.rng() < 0.22; // sometimes the ball flies off the hands, far out of the court
+    b.z = p.side * 0.08; this.launch(p, off ? { vx: (this.rng() < 0.5 ? -1 : 1) * 6, vy: 5, vz: p.side * 7 } : { vx: (this.rng() - 0.5) * 3, vy: 1.5 + this.rng() * 1.8, vz: -p.side * (4 + this.rng() * 2.4) }, 'block', 1, { aim: 0, power: 0.6 }); this.emit('blocked', { id: p.id, to: this.lastSpiker, off }); return true;
   }
 
   holdShuttle() {
@@ -298,9 +328,9 @@ export class Match {
     this.stats.longest = Math.max(this.stats.longest, this.stats.rally);
     const big = /smash|spike|kill/.test(shot);
     if (big && kmh > this.stats.fastest) { this.stats.fastest = kmh; this.stats.fastestBy = p.name; }
-    for (const q of this.players) q.swing = null;
+    for (const q of this.players) { q.swing = null; q.guard = null; } if (shot === 'spike') { this.lastSpiker = p.id; for (const q of this.players) if (q.team !== p.team && q.y > 0) q.guard = { at: this.t }; }
     const off = s.off ?? 0; this.emit('hit', { id: p.id, shot, kmh, quality, big, why: quality > 0.8 || isServe(shot) ? '' : off < 0 ? 'a bit early' : 'a bit late', aim: s.aim, power: s.power, x: this.shuttle.x, y: this.shuttle.y, z: this.shuttle.z });
-    this.goHome(p.team, passing ? p : null);
+    p.hitAt = this.t; this.goHome(p.team, passing ? p : null);
     this.planReceive(passing ? p.team : 1 - p.team, shot);
   }
 
@@ -356,6 +386,7 @@ export class Match {
     // Which stroke the body should prepare: high, low, or to the player's left or right.
     this.plan = { id: p.id, at: best.at, from: this.t, y: best.y, touch: this.touches, across: (best.bx - best.x) * side, attack, chance };
     this.emit('turn', { id: p.id, inSec: this.secondsTo(best.at), touch: this.touches, high: best.y > 1.8, attack, chance, incoming: /smash|spike|kill/.test(shot) });
+    if (attack) for (const q of this.teams[1 - team]) { if (q.bot) { q.blockAt = this.rng() < 0.42 / this.level.botMiss && q === this.nearestTo(best.bx, 1 - team) ? this.t + (best.at - this.t) * 0.35 : null; } else this.emit('guard', { id: q.id, inSec: this.secondsTo(best.at) }); }
     if (p.bot) {
       const kind = (this.sport === 'table' || this.sport === 'volleyball') && this.teams[1 - team].some(q => !q.bot); // these two are hard on people, so the computer is more human there
       const miss = ((kind ? 0.1 : 0.03) + this.stats.rally * 0.006 + (/smash|spike|kill/.test(shot) ? 0.16 : 0)) * this.level.botMiss * (pass ? 0.3 : 1);
@@ -363,6 +394,8 @@ export class Match {
       p.botAt = leave || this.rng() < miss ? null : best.at + this.gauss() * 0.6 * Math.min(0.11 * this.level.window / this.c.window, this.level.window) * this.level.botMiss * (pass ? 0.4 : 1); // an easy window is a favour to people, not a reason for the computer to be sloppy
     }
   }
+
+  nearestTo(x, team) { return [...this.teams[team]].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]; }
 
   isIn(x, z, team, serve) {
     const c = this.c, depth = Math.abs(z), pad = 0.04;
@@ -406,7 +439,7 @@ export class Match {
   tryHit(p) {
     const s = p.swing, b = this.shuttle, c = this.c;
     if (!s) return;
-    if (this.t - s.t > 0.36 * Math.sqrt(this.level.pace)) { p.swing = null; this.emit('miss', { id: p.id, why: this.plan?.id === p.id && this.t < this.plan.at ? 'Too early' : 'Out of reach' }); return; }
+    if (this.t - s.t > 0.36 * Math.sqrt(this.level.pace) && !(s.early && this.t < this.plan?.at + 0.2 * this.level.pace)) { p.swing = null; this.emit('miss', { id: p.id, why: this.plan?.id === p.id && this.t < this.plan.at ? 'Too early' : 'Out of reach' }); return; }
     if (this.touchedNet || (this.lastHitter.team === p.team && (!this.touches || (p === this.lastHitter && this.teams[p.team].length > 1)))) return;
     if (c.bounce && this.bounces !== 1) return;
     if (this.touches && b.vy > 0) return; // let your own pass rise first
@@ -418,12 +451,13 @@ export class Match {
     // Early swings wait for the ball to come to the racket rather than reaching out for it.
     if (this.plan?.id === p.id && this.t < this.plan.at - 0.05 && this.t - s.t < 0.2 * Math.sqrt(this.level.pace)) return;
 
+    if (s.early && this.plan?.id === p.id && this.t < this.plan.at + 0.04 * this.level.pace) return; // leaves room for the real stroke after a wind-up
     // People see the screen, swing, and their phone reports it a moment later.
     const lag = p.bot ? 0 : (0.1 + p.lag) * this.level.pace + (s.ago ?? 0);
     s.off = this.plan ? s.t - lag - this.plan.at : -0.2; const err = Math.abs(s.off);
     // Smashes and long rallies demand better timing.
     const window = this.level.window * (1 - 0.6 * this.fatigue) * (/smash|spike/.test(this.lastShot) ? 0.65 : 1);
-    const quality = clamp(1 - Math.max(0, err - 0.22 * this.level.window) / window, 0.08, 1);
+    const quality = clamp(1 - Math.max(0, err - 0.22 * this.level.window) / window - (s.wild ? 0.55 : 0), 0.08, 1);
 
     if (quality < 0.4) { s.power = Math.min(s.power, 0.3); } // no smash without timing
     const shot = this.chooseShot(p, s, b), spec = c.shots[shot], size = c.halfL / 6.7;
@@ -459,6 +493,7 @@ export class Match {
 
   botSwing(p) {
     const high = this.shuttle.y > 1.7, r = this.rng(), aim = this.rng() * 1.4 - 0.7, table = this.sport === 'table';
+    if (this.sport === 'volleyball' && this.touches >= this.c.touches - 1 && this.teams[1 - p.team].some(q => q.guard) && r < 0.6) return { kind: 'over', aim, power: r < 0.35 ? 0.15 : 0.4 }; // over the block
     if (this.sport === 'volleyball') return this.touches < this.c.touches - 1 ? { kind: 'under', aim: aim * 0.4, power: 0.4 } : { kind: 'over', aim, power: r < 0.65 ? 0.85 : r < 0.85 ? 0.4 : 0.15 };
     // Against people the computer often sends the ball up high: a smash is the best part of the game, so there must be balls to smash.
     const feed = this.teams[1 - p.team].some(q => !q.bot) && this.rng() < Math.min(0.8, 0.25 + 0.3 * this.level.botMiss) * (table ? 0.7 : this.sport === 'tennis' ? 0.55 : 1);
@@ -486,11 +521,13 @@ export class Match {
       if (this.pendingServe && this.t >= this.serverReadyAt) { const s = this.pendingServe; this.pendingServe = null; this.serve(this.server, s); }
       else if (this.server.bot && this.stateT > 1.5 && !this.pendingServe) this.swing(this.server.id, { kind: 'under', power: this.rng() < 0.45 ? 0.2 : 0.8, aim: this.rng() * 2 - 1 });
     } else if (this.state === 'rally') {
+      if (this.sport === 'volleyball') for (const p of this.players) if (p.blockAt && this.t >= p.blockAt) { p.blockAt = null; this.tap(p.id); }
       for (const p of this.players) if (p.bot && p.botAt !== null && this.t >= p.botAt) { p.botAt = null; this.swing(p.id, this.botSwing(p)); }
       this.track.push({ x: this.shuttle.x, y: this.shuttle.y, z: this.shuttle.z });
       for (const p of this.players) this.tryHit(p);
       if (this.landAt) { if (this.state === 'rally' && this.t >= this.landAt) this.land(); return; }
-      if (stepShuttle(this.shuttle, DT, c) === 'net') { this.touchedNet = true; this.emit('net', { x: this.shuttle.x, y: this.shuttle.y }); }
+      const from = this.shuttle.z; if (stepShuttle(this.shuttle, DT, c) === 'net') { this.touchedNet = true; this.emit('net', { x: this.shuttle.x, y: this.shuttle.y }); }
+      if (from * this.shuttle.z <= 0 && from !== 0 && !this.touchedNet && this.sport === 'volleyball' && this.wallAt(this.shuttle)) return;
       this.touchDown();
     } else if (this.state === 'point') {
       this.rollOn();
@@ -538,6 +575,8 @@ export class Match {
     while (this.acc >= DT && this.state !== 'over') { this.acc -= DT; this.substep(); }
     if (this.state === 'over') this.acc = 0;
   }
+
+  note() { const w = this.c.wind; return this.sport === 'volleyball' && this.state !== 'over' && Math.abs(w) >= 0.3 ? `Wind ${w < 0 ? '←' : '→'} ${Math.abs(w).toFixed(1)}` : ''; }
 
   /** Rows for the scoreboard. */
   board() { return [0, 1].map(t => ({ team: t, name: this.teams[t].map(p => p.name).join(' & '), score: this.score[t], active: this.serving === t })); }

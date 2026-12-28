@@ -1,14 +1,16 @@
-// All sound is synthesised, so there are no audio files: strokes, crowd, footsteps and a dhol band.
-let ctx = null, master, noise, crowd, engine, band, muted = false, playing = null, wanted = null;
+// Effects, crowd and the dhol band are synthesised. Only the commentary comes from files: public/voice, made by tools/voices.py.
+let booth, ctx = null, duck, master, noise, crowd, engine, band, muted = false, playing = null, wanted = null;
 export function unlockAudio() {
   if (!ctx) {
     try { ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
     const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.connect(ctx.destination); // several loud sounds at once must not crackle
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(squash);
-    band = ctx.createGain(); band.gain.value = 0.5; band.connect(master);
+    duck = ctx.createGain(); duck.connect(master); band = ctx.createGain(); band.gain.value = 0.5; band.connect(duck);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loop = (freq, q, level) => { const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = noise; src.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = level; src.connect(f).connect(g).connect(master); src.start(0, Math.random()); return g; };
     crowd = loop(620, 0.5, 0.02); engine = null;
+    booth = ctx.createGain(); booth.gain.value = 1.5; booth.connect(master); // the commentator's loudspeaker, with a short echo off the stands
+    const echo = ctx.createDelay(0.5), back = ctx.createGain(), dull = ctx.createBiquadFilter(); echo.delayTime.value = 0.13; back.gain.value = 0.2; dull.type = 'lowpass'; dull.frequency.value = 1900; booth.connect(echo).connect(dull).connect(back).connect(master);
   }
   ctx.resume(); if (wanted) music(wanted);
 }
@@ -34,11 +36,23 @@ const SOUNDS = {
   roll() { hiss(170, 1.7, 0.9, 0, 1.2, master, 260); }, pin() { hiss(2100 + Math.random() * 900, 0.05, 0.6); tone(700 + Math.random() * 500, 320, 0.09, 0.4); }, horn() { for (const [d, l] of [[0, 0.12], [0.16, 0.3]]) { tone(415, 410, l, 0.35, 'square', d); tone(523, 517, l, 0.3, 'square', d); } }, moo() { tone(165, 105, 0.8, 0.5, 'sawtooth'); hiss(300, 0.7, 0.2); }, clang() { hiss(1500, 0.22, 1); tone(300, 110, 0.2, 0.7, 'square'); }, sip() { tone(520, 1040, 0.16, 0.3, 'sine'); tone(780, 1560, 0.16, 0.2, 'sine', 0.1); }, boost() { hiss(500, 0.8, 0.8, 0, 1, master, 2600); }, dhol() { drum(0, 1); }, good() { [784, 1047, 1319].forEach((f, i) => tone(f, f, 0.18, 0.22, 'triangle', i * 0.07)); }, click() { tone(620, 520, 0.05, 0.22); },
   crack() { hiss(2300, 0.05, 2); hiss(1100, 0.2, 1.4, 0.01); for (let i = 0; i < 6; i++) tone(620 + Math.random() * 700, 260, 0.08, 0.5, 'triangle', Math.random() * 0.22); tone(150, 50, 0.2, 1, 'sine'); }, bomb() { hiss(500, 0.9, 2.4, 0, 0.6, master, 90); tone(120, 28, 0.8, 1.6, 'sine'); for (let i = 0; i < 9; i++) hiss(3000, 0.05, 0.7, 0.2 + Math.random() * 0.8); }, skid() { hiss(1250, 0.45, 0.35, 0, 7, master, 950); },
   creak() { tone(170, 235, 0.32, 0.12, 'sawtooth'); }, twang() { tone(330, 170, 0.22, 0.6); hiss(2600, 0.18, 0.5, 0.01, 1.6, master, 900); }, smashpot() { hiss(1700, 0.12, 1.6); for (let i = 0; i < 6; i++) tone(900 + Math.random() * 900, 400, 0.07, 0.35, 'triangle', Math.random() * 0.2); }, pop() { hiss(1900, 0.05, 1.8); tone(700, 120, 0.06, 0.8); },
+  coin() { tone(988, 985, 0.08, 0.3, 'square'); tone(1319, 1310, 0.28, 0.26, 'square', 0.08); }, zap() { hiss(3000, 0.12, 1.6); tone(1800, 90, 0.22, 0.5, 'sawtooth'); hiss(260, 0.9, 0.8, 0.12); }, steam() { tone(2500, 2900, 0.4, 0.16, 'sine'); hiss(4200, 0.42, 0.4); }, fire() { hiss(700, 0.5, 0.7, 0, 1, master, 1700); }, gallop() { for (let i = 0; i < 8; i++) tone(120, 55, 0.07, 0.6, 'sine', i * 0.14 + (i % 2) * 0.03); }, shield() { tone(880, 1320, 0.16, 0.24, 'triangle'); tone(1320, 1760, 0.2, 0.2, 'triangle', 0.09); }, screech() { tone(2400, 1300, 0.4, 0.2, 'sawtooth'); },
   putt() { hiss(2100, 0.02, 0.8); tone(720, 420, 0.05, 0.6); }, boing() { tone(170, 520, 0.16, 0.6, 'sine'); tone(520, 210, 0.2, 0.4, 'sine', 0.13); }, pipe() { [392, 311, 262, 208].forEach((f, i) => tone(f, f * 0.9, 0.09, 0.4, 'square', i * 0.08)); }, splash() { hiss(900, 0.45, 1.1, 0, 0.7, master, 300); for (let i = 0; i < 4; i++) tone(420 + i * 120, 900, 0.07, 0.2, 'sine', 0.12 + i * 0.07); }, cup() { for (let i = 0; i < 4; i++) tone(900 - i * 90, 500, 0.05, 0.5, 'triangle', i * 0.07); },
   pouf() { hiss(520, 0.13, 1.3); tone(150, 70, 0.1, 0.8, 'sine'); }, slip() { tone(500, 1700, 0.28, 0.35, 'sine'); }, fall() { tone(1500, 220, 0.9, 0.3, 'sine'); tone(110, 40, 0.3, 1, 'sine', 0.85); }, saw() { for (let i = 0; i < 4; i++) hiss(3400, 0.045, 0.6, i * 0.055, 3); }, snap() { hiss(3200, 0.04, 1.6); tone(1200, 300, 0.08, 0.6); }, caw() { for (const d of [0, 0.24]) { tone(720, 520, 0.16, 0.25, 'sawtooth', d); hiss(1300, 0.14, 0.4, d); } },
   airhorn() { for (const [d, l] of [[0, 0.11], [0.15, 0.11], [0.3, 0.42]]) for (const f of [466, 470, 587]) tone(f, f * 0.985, l, 0.13, 'sawtooth', d); }, sad() { [349, 330, 311].forEach((f, i) => tone(f, f * 0.985, 0.2, 0.22, 'sawtooth', i * 0.22)); tone(294, 262, 0.7, 0.22, 'sawtooth', 0.66); }, boom() { tone(95, 34, 0.8, 1.3, 'sine'); hiss(180, 0.3, 0.7); },
   win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, f * 0.99, 0.4, 0.25, 'triangle', i * 0.13)); }, cheer() { swell(0.34, 0.18, 0.7); for (let i = 0; i < 16; i++) hiss(1500 + Math.random() * 900, 0.035, 0.22, 0.1 + Math.random() * 1.3); }, ooh() { swell(0.17, 0.12, 0.25); },
 };
+/* ---------- commentary ---------- */
+const clips = new Map(); let speaker = null;
+const clip = name => { if (!clips.has(name)) clips.set(name, fetch(`/voice/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && ctx ? ctx.decodeAudioData(b) : null).catch(() => null)); return clips.get(name); };
+/** Loads clips ahead, so that a joke is not late. */
+export function prepare(names) { if (soundReady()) for (const n of names) clip(n); }
+export function hush() { try { speaker?.src?.stop(); } catch { /* it had already ended */ } speaker = null; duck?.gain.setTargetAtTime(1, ctx.currentTime, 0.1); }
+export const talking = () => !!speaker;
+export async function say(name, { wait = 0 } = {}) {
+  if (!soundReady() || muted) return; hush(); const me = speaker = {}; const buffer = await Promise.race([clip(name), new Promise(r => setTimeout(r, 1500, null))]); if (speaker !== me) return; if (!buffer) { speaker = null; return; }
+  const src = me.src = ctx.createBufferSource(), t = ctx.currentTime; src.buffer = buffer; src.connect(booth); src.start(t + wait); duck.gain.setTargetAtTime(0.35, t + wait, 0.05); src.onended = () => { if (speaker === me) hush(); };
+}
 export function sound(name) { if (soundReady() && !muted) SOUNDS[name]?.(); }
 
 /* ---------- dhol band ---------- */

@@ -13,6 +13,7 @@ Needs Node 20 or newer. In this folder:
 
 1. Open http://localhost:4000 on the computer connected to your TV or monitor.
 2. Put the phones on the same Wi-Fi and scan the QR code.
+   Friends on another laptop open the link under the QR code and see the same game (see *Many laptops*).
 3. The phone warns that the connection isn't private. That is expected: motion sensors need https, and the
    game makes its own certificate. Android: Advanced, then Proceed. iPhone: Show Details, then visit this website.
 4. Enter a name, tap Join and allow motion access. Point the top of the phone at the screen and tap the button.
@@ -35,7 +36,18 @@ Hosted, phones can join from any network and see no certificate warning. `render
 - Swings travel over the internet. The game measures each phone's delay and allows for it, up to 0.35 s each way.
   On the same Wi-Fi, running it locally still feels the most immediate.
 - Keep it at one instance: rooms live in memory. If the server restarts mid-match, the match pauses and phones rejoin.
-- Anyone with the address can open their own game. Each has its own code and up to 4 phones.
+- Anyone with the address can open their own game. Each has its own code, up to 4 phones and up to 9 screens.
+
+## Many laptops
+
+The lobby shows a link under **Play on more laptops**. Whoever opens it sees the same lobby and the same match on
+their own laptop, and scans the QR code on their own screen to join. If someone opens the plain address instead, they can type the
+4-letter code there.
+
+- The first laptop runs the game, the others follow it. If it closes, another one carries on with the same match.
+- A phone belongs to the laptop whose code it scanned, so in the racket sports, the race and archery each laptop
+  shows the view of its own players.
+- Every laptop can pick the game and start it.
 
 ## Play
 
@@ -65,16 +77,26 @@ In the racket sports your player runs to the ball by itself. You choose when and
 - **Free kicks** point to aim, hold the screen for power, let go to shoot, tilt your wrist to curl. Red dots mean the
   wall is in the way: go round it, or over it.
 - **Ten-pin bowling** point to choose your line, swing up to bowl, then tilt to steer the ball while it rolls. Tap to
-  change ball: Normal, Bhaari (heavy), Jalebi (curves a lot) or the one Diwali bomb each player gets.
+  change ball: Normal, Bhaari (heavy), Jalebi (curves a lot) or the one Diwali bomb each player gets. Frames differ: a
+  golden pin worth 5 extra, an oily lane where the ball bends late, or an auto that drives across and has to be timed.
 - **Auto race** tilt to steer round the bends, tap for nitro, swing sideways to shove whoever is beside you, swing down to
-  throw a chappal. Drifting and chai fill the nitro bar. Everyone has their own view.
+  use a gift: chappal, banana peel, mega horn, or a nimbu-mirchi charm that blocks the next hit. Drifting, chai and driving close
+  behind someone fill the nitro bar; a passenger dropped in the green ring fills it at once. Buses do not stop. Everyone has their own view.
 - **Archery** point to aim, tap to draw and zoom in, tap again to shoot. Marks in the sight show how far an arrow drops at
   each distance; aim against the wind. Everyone shoots at once.
+  Swing before drawing for the one Agni baan (double points). Good shots in a row add a bonus, the flying gift is worth 15, and
+  the scarecrow costs 5.
 - **Gully golf** point to aim, swing up to putt; harder goes further. Everyone putts at once and balls can knock each other.
   Tap to use a gift: rocket, ghost ball, magnet or a flying chappal for someone else's ball.
+  Coins are a point each, arrows on the grass are slopes, pale tiles are slippery, and railway gates open and close. The holes change every match.
 - **Takiya Fight** tilt to walk, swing to hit, tap to dodge. The more you are hit, the further you fly. The roof shrinks;
-  the last one standing wins the round.
+  the last one standing wins the round. Three hits in a row charge a Chakri, a tap just before a hit stuns the attacker,
+  and each round brings its own trouble: wind, a charging bull or rain. Run when the pressure cooker whistles.
 - **Patang Baazi** point to fly the kite, cross a rival's string and swing hard to cut it, tap to dive away.
+  Glass makes your string cut faster, the storm cloud strikes whoever stays in it, the eagle hunts the leader (swing at it), and the
+  last 20 seconds count double.
+- **Beach volley** tap as they jump to spike and your player blocks at the net. The wind moves high balls.
+- **Free kicks** from the second round a goal through a yellow ring counts twice, later there is wind, and after a loose save the first tap wins the ball.
 - **Racket sports** 2 players singles, 4 doubles, 3 is two against one ("Play again" rotates who is solo).
 - The other games are everyone for themselves. Only bowling and free kicks take turns.
 - **1 player** a computer player joins by itself. More can be added in the lobby.
@@ -82,14 +104,18 @@ In the racket sports your player runs to the ball by itself. You choose when and
 - On the phone: **Re-aim** if shots drift sideways, **Swing** to change how hard you need to swing, **Use swipes** for
   phones without motion, **Change look** for another character.
 - If a phone drops out, the match pauses until it returns, or the computer can take over.
-- The commentary is spoken when the computer has an Indian English or Hindi voice, otherwise it is a caption. **Voice** turns it off.
+- Five commentators make fun of whoever deserves it, more so after three mistakes in a row. **Voice** turns them off.
 
 Hold on tight, and leave space around you.
 
 ## Code
 
     server.js          web pages, certificate, QR code, rooms, message relay
-    public/games.js    list of sports and the commentary lines
+    public/games.js    list of sports
+    public/lines.js    every joke and spoken instruction, with how it sounds
+    public/voice/      those lines as recorded clips, made by tools/voices.py (Kokoro speech model, computer-made voices)
+    public/mirror.js   keeps the other laptops in step with the one that runs the game
+    public/polish.js   light, skies, lamps, dust and sparks
     public/sim.js      racket sports and volleyball: rules, flight, computer players (LEVELS, COURTS)
     public/solo.js     what the free-for-all games share, and free kicks
     public/bowling.js, race.js, archery.js, golf.js, brawl.js, kite.js   the rules and physics of one game each

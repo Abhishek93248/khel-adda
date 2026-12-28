@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { poseFromAngles, headingOf, toPlayer, SwingDetector } from '../public/motion.js';
+import { poseFromAngles, headingOf, toPlayer, recentre, SwingDetector } from '../public/motion.js';
+import { Match, COURTS } from '../public/sim.js';
+import { aimFrom } from '../public/learn.js';
+import { Golf } from '../public/golf.js';
 
 // Swing the racket through pitch angles (degrees up from horizontal) in `ms`, sampled at 60 Hz.
 function swing(path, { yaw = 0, sensitivity = 1 } = {}) {
@@ -71,3 +74,41 @@ test('a slightly wrong compass still gives straight shots', () => {
   for (const yaw of [-15, 15]) assert.ok(Math.abs(sweep([yaw, 65], [yaw, -30], 200).aim) < 0.35);
 });
 test('an ordinary hard flick is a smash', () => assert.ok(sweep([0, 65], [0, -25], 200).power > 0.52));
+
+// Whole chain: arm movement, detector, match. The ball must go the way of the main stroke, whatever the arm does around it.
+const seeded = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const face = (yaw, pitch) => [-Math.sin(yaw * deg) * Math.sin(pitch * deg), Math.cos(pitch * deg), -Math.cos(yaw * deg) * Math.sin(pitch * deg)];
+const arms = { // [seconds from contact, length, yaw, pitch]
+  'wind-up, then hit': w => [[-0.75, 0.25, -55 * w, 15], [-0.13, 0.22, 60 * w, 15], [0.35, 0.35, 0, 10]], 'quick wind-up': w => [[-0.45, 0.25, -55 * w, 15], [-0.13, 0.22, 60 * w, 15], [0.35, 0.35, 0, 10]],
+  'early, then back': w => [[-0.45, 0.2, 75 * w, 10], [-0.1, 0.3, 0, 10]], 'upright phone': w => [[-0.75, 0.25, -50 * w, 75], [-0.13, 0.22, 60 * w, 75], [0.35, 0.35, 0, 75]],
+};
+for (const sport of Object.keys(COURTS)) test(`${sport}: the ball goes the way of the stroke, not of the wind-up or the way back`, () => {
+  for (const [name, arm] of Object.entries(arms)) {
+    const r = seeded(1), m = new Match({ sport, teams: [[{ id: 'h', name: 'H' }], [{ id: 'b', name: 'B', bot: true }]], target: 11, rng: seeded(51) }), d = new SwingDetector(); let moves = [], yaw = 0, pitch = 10, v0 = dir(0, 10), n0 = face(0, 10), want = 0, ok = 0, bad = 0, turns = 0;
+    for (let c = 0; c < 100 && m.state !== 'over'; c += 1 / 60) {
+      if (m.state === 'serve' && m.server.id === 'h' && m.stateT > 1.2) m.swing('h', { kind: 'under', power: 0.4, aim: 0 });
+      const mv = moves.find(q => c >= q.a && c < q.a + q.len); if (mv) { mv.y0 ??= yaw; mv.p0 ??= pitch; const f = Math.min(1, (c - mv.a + 1 / 60) / mv.len), k = f * f * (3 - 2 * f); yaw = mv.y0 + (mv.y - mv.y0) * k; pitch = mv.p0 + (mv.p - mv.p0) * k; }
+      const v = dir(yaw, pitch), n = face(yaw, pitch), turn = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) / deg * 60, s = d.feed(c * 1000, Math.max(turn(v, v0), turn(n, n0)), v, n); v0 = v; n0 = n; if (s) m.swing('h', s);
+      m.update(1 / 60);
+      for (const e of m.takeEvents()) { if (e.type === 'turn' && e.id === 'h') { turns++; want = r() < 0.5 ? -1 : 1; moves = [...moves.filter(q => q.a + q.len > c && q.a < c + e.inSec - 0.8), ...arm(want).map(([a, len, y, p]) => ({ a: c + e.inSec + a, len, y, p }))]; } if (e.type === 'hit' && e.id === 'h' && !/serve/.test(e.shot)) e.aim * want > 0.1 ? ok++ : bad++; }
+    }
+    assert.ok(turns > 8 && bad <= turns * 0.05 && ok >= turns * 0.85, `${name}: ${ok} right, ${bad} wrong of ${turns}`);
+  }
+});
+test('compass drift is followed while aiming keeps its full range', () => {
+  const at = yaw => ({ shaft: [Math.sin(yaw * deg), Math.cos(yaw * deg), 0], normal: [0, 0, 1] }), off = (h, yaw) => Math.atan2(...(([x, , z]) => [x, z])(toPlayer(at(yaw).shaft, h))) / deg;
+  let h = [0, 1]; for (let i = 0; i < 600; i++) h = recentre(h, at(40), 1 / 60); assert.ok(Math.abs(off(h, 40)) < 2); // rally games: calm phone means straight ahead
+  h = [0, 1]; for (let i = 0; i < 600; i++) h = recentre(h, at(25), 1 / 60, { point: true }); assert.ok(Math.abs(off(h, 25) - 25) < 0.1); // holding an aim does not move it
+  for (let y = 0; y <= 50; y++) h = recentre(h, at(y), 1 / 60, { point: true }); assert.ok(off(h, 50) < 33 && off(h, 0) < -15);
+});
+test('leaning steers the same way however the phone is held, whatever the compass says', () => {
+  for (const s of [-1, 1]) { const a = s * 0.4, S = Math.sin(a), C = Math.cos(a);
+    for (const turn of [0, 0.5, -0.5]) assert.equal(Math.sign(aimFrom([Math.sin(turn) , 0, Math.cos(turn)], [S * Math.cos(turn), C, -S * Math.sin(turn)]).steer), s); // like a remote
+    assert.equal(Math.sign(aimFrom([S, C, 0], [0, 0, -1]).steer), s); // upright
+    assert.equal(Math.sign(aimFrom([-C, S, 0], [0, 0, -1]).steer), s); assert.equal(Math.sign(aimFrom([C, -S, 0], [0, 0, -1]).steer), s); } // sideways, both ways round
+  assert.ok(Math.abs(aimFrom([-1, 0, 0], [0, 0, -1]).steer) < 0.01);
+});
+test('golf: right on the phone is right on the screen, going up or coming back', () => {
+  const g = new Golf({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B', bot: true }], length: 'short' }), p = g.players[0];
+  for (const base of [0, Math.PI, 3, -3]) { p.base = base; assert.ok(Math.sin(g.angle(p, 0.5)) > Math.sin(g.angle(p, 0)) && Math.sin(g.angle(p, -0.5)) < Math.sin(g.angle(p, 0))); }
+});

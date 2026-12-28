@@ -25,8 +25,25 @@ export const toPlayer = (v, [fx, fy]) => [v[0] * fy - v[1] * fx, v[2], v[0] * fx
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/** Where the player's hand faces. An upright phone hardly moves its top edge when swept sideways, but its back turns. */
+const frontOf = (shaft, normal) => { const w = normal ? Math.max(0, shaft[1]) : 0, v = w ? shaft.map((x, i) => x - normal[i] * w) : shaft, l = Math.hypot(v[0], v[2]) || 1; return [v[0] / l, 0, v[2] / l]; };
+
+/**
+ * Keeps "straight ahead" true while the phone's compass drifts. steering: 'point' (the phone aims at things) lets the
+ * player push the edge of the range along with them; otherwise the heading eases towards where a calm phone points.
+ */
+export function recentre(heading, pose, dt, { point = false, calm = true } = {}) {
+  const to = headingOf(pose), off = Math.atan2(to[0] * heading[1] - to[1] * heading[0], to[0] * heading[0] + to[1] * heading[1]); // positive = to the right
+  let by = 0; if (point) by = Math.abs(off) < 1.1 ? Math.sign(off) * Math.max(0, Math.abs(off) - 0.55) : 0; else if (calm && Math.abs(off) < 1.3) by = off * Math.min(1, dt / 2.5);
+  const c = Math.cos(by), s = Math.sin(by); return [heading[0] * c + heading[1] * s, heading[1] * c - heading[0] * s];
+}
+
 /** What the tip of the racket did between two moments: stroke kind and left-right direction. */
-export function readStroke(from, to) {
+export function readStroke(from, to, frontFrom, frontTo) {
+  if (frontFrom && from[1] > 0.6 && to[1] > 0.6) { // upright all the way: a sweep turns the phone instead of tipping it
+    const turn = Math.atan2(frontTo[0] * frontFrom[2] - frontTo[2] * frontFrom[0], frontTo[0] * frontFrom[0] + frontTo[2] * frontFrom[2]);
+    if (Math.abs(turn) > 0.3) return { kind: 'flat', aim: clamp(turn / 0.9, -1, 1) };
+  }
   const right = to[0] - from[0], up = to[1] - from[1], len = Math.hypot(right, up, to[2] - from[2]) || 1;
   // Direction is where the swing travels sideways, not where the racket happens to point.
   const across = right / len, a = Math.abs(across) < 0.14 ? 0 : Math.sign(across) * (Math.abs(across) - 0.14) / 0.5;
@@ -42,8 +59,8 @@ export class SwingDetector {
 
   /** t in ms, rot in deg/s, shaft in right/up/forward. Returns a swing once, just after its fastest point.
    *  `ago` is how long the swing was held back (ms) while checking that it was not a wind-up. */
-  feed(t, rot, shaft) {
-    this.history.push({ t, shaft });
+  feed(t, rot, shaft, normal) {
+    const front = frontOf(shaft, normal); this.history.push({ t, shaft, front });
     while (this.history.length > 2 && t - this.history[0].t > 400) this.history.shift();
     rot *= this.sensitivity;
 
@@ -55,7 +72,7 @@ export class SwingDetector {
       }
       if (!this.armed || t < this.quietUntil || rot < 200) return null;
       const from = this.history.find(h => t - h.t <= 110) ?? this.history[0];
-      this.active = { t, peak: rot, from: from.shaft };
+      this.active = { t, peak: rot, from: from.shaft, front: from.front };
       return null;
     }
     const s = this.active;
@@ -65,18 +82,21 @@ export class SwingDetector {
 
     this.active = null;
     if (s.peak < 270) return null;                                   // a wobble
-    const swing = { ...readStroke(s.from, shaft), power: clamp((s.peak - 250) / 560, 0.05, 1) };
-    if (s.peak < 750 && s.from[2] > 0.72 && shaft[2] < s.from[2]) {
+    const swing = { ...readStroke(s.from, shaft, normal && s.front, front), power: clamp((s.peak - 250) / 560, 0.05, 1) };
+    const upright = normal && s.from[1] > 0.6 && shaft[1] > 0.6, z0 = upright ? s.front[2] : s.from[2], z1 = upright ? front[2] : shaft[2];
+    const first = this.held; // two movements, opposite ways: the stronger one was the stroke, the other the wind-up or the way back
+    if (first && first.swing.aim * swing.aim < 0 && first.swing.power > swing.power * 1.1) { this.held = null; this.armed = false; this.quietUntil = t + 200; return { ...first.swing, ago: Math.round(t - first.t) }; }
+    if (s.peak < 750 && z0 > 0.72 && z1 < z0) {
       // It began pointing at the screen: a sweep to the side, or only the wind-up. Raising the racket
       // back is always a wind-up. Otherwise wait a moment to see whether a swing follows.
       if (s.peak > 380 && !(shaft[1] - s.from[1] > 0.3)) this.held = { t, swing };
       this.armed = false; // speed must drop before the next swing starts
       return null;
     }
-    if (shaft[2] - s.from[2] < -0.35 && s.peak < 750) return null;    // the wind-up before a swing
+    if (z1 - z0 < -0.35 && s.peak < 750) return null;    // the wind-up before a swing
     this.held = null;
     this.armed = false;
-    this.quietUntil = t + 330;
+    this.quietUntil = t + (s.peak < 750 ? 200 : 330); // a gentle one may have been a wind-up with the real swing right behind it
     return swing;
   }
 }

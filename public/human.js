@@ -207,7 +207,7 @@ function paint(look, { color, trim, number, name, size }) {
 function bodyMaterial(map) {
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true });
   // A soft light around the outline lifts the player off the background.
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = 1.0 - max(0.0, dot(normalize(normal), normalize(vViewPosition))); outgoingLight += (diffuseColor.rgb * 0.75 + 0.12) * rim * rim * rim * 0.9;\n#include <opaque_fragment>'); };
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = 1.0 - max(0.0, dot(normalize(normal), normalize(vViewPosition))); outgoingLight += (diffuseColor.rgb * 0.75 + 0.12) * rim * rim * rim * 0.55;\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'body'; return m;
 }
 

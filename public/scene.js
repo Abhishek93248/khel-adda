@@ -9,6 +9,7 @@ import { BOW } from '/archery.js';
 import { CELL } from '/golf.js';
 import { SKY } from '/kite.js';
 import { Kit } from '/kit.js';
+import { Puffs, skyTexture } from '/polish.js';
 
 export const TEAM_COLORS = ['#ff5d47', '#3f9bff'];
 const PAIRS = [['#ee4a35', '#ff9a34'], ['#2c86f0', '#7d6bf2']];
@@ -82,13 +83,14 @@ export class Stage {
     this.rings = Array.from({ length: 4 }, () => [disc(0.5, 0.55, '#fff'), disc(0.94, 1, '#fff')]);
     this.bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.07, 0.11), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 220); this.bits.frustumCulled = false; this.bits.visible = false; this.fx.add(this.bits);
     const c = new THREE.Color(); this.confetti = Array.from({ length: 220 }, (_, i) => { this.bits.setColorAt(i, c.set(['#f6d743', '#ee4a35', '#2c86f0', '#2fa36b', '#ffffff', '#ff8a3c'][i % 6])); return { p: V(), v: V(), s: Math.random() * 9 }; });
+    this.px = { value: 500 }; this.puffs = new Puffs(this.px); this.fx.add(this.puffs.mesh);
     this.cams = [0, 1, 2, 3].map(() => ({ cam: new THREE.PerspectiveCamera(45, 1, 0.1, 400), pos: null, look: V() }));
     this.path = []; this.actors = new Map(); this.now = 0; this.excite = 0; this.shake = 0; this.split = false; this.viewers = null; this.home = 0; this.match = null;
   }
   setGame(match, sport, { label = true } = {}) {
     if (this.sport !== sport) {
-      this.arena?.dispose(); this.arena = buildArena(this.scene, sport); this.sport = sport;
-      const e = this.arena.env; this.scene.background?.dispose?.(); this.scene.background = e.top ? canvasTexture(4, 256, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, e.top); g.addColorStop(0.62, e.sky); g.addColorStop(1, e.sky); c.fillStyle = g; c.fillRect(0, 0, W, H); }) : new THREE.Color(e.sky); this.scene.fog = new THREE.Fog(e.sky, ...e.fog);
+      this.arena?.dispose(); this.arena = buildArena(this.scene, sport, this.px); this.sport = sport;
+      const e = this.arena.env; this.scene.background?.dispose?.(); this.scene.background = e.top ? skyTexture(e) : new THREE.Color(e.sky); this.scene.fog = new THREE.Fog(e.sky, ...e.fog);
       this.hemi.intensity = e.ambient * 1.35; this.sun.intensity = e.sunPower * 1.05; this.sunAt = e.sun;
       Object.assign(this.sun.shadow.camera, { left: -e.shadow, right: e.shadow, top: e.shadow, bottom: -e.shadow, near: 1, far: 60 }); this.sun.shadow.camera.updateProjectionMatrix();
       if (this.ball) this.scene.remove(this.ball); this.ball = ['archery', 'brawl', 'rickshaw', 'golf', 'kites'].includes(sport) ? null : sport === 'badminton' ? makeShuttle() : makeBall(sport); if (this.ball) this.scene.add(this.ball);
@@ -114,7 +116,7 @@ export class Stage {
       if (a && m.c) a.hit(e.shot, (e.x - a.p.x) * a.p.side, { x: e.x, y: e.y, z: e.z });
       this.hot = e.big; this.puffAt = this.now; this.puff.position.set(e.x, e.y, e.z); if (e.big) this.shake = 0.5; this.path = [];
     }
-    this.kit?.event(e, m);
+    this.kit?.event(e, m); this.smoke(e, a);
     if (e.type === 'whack' && e.x !== undefined) { this.puffAt = this.now; this.puff.position.set(e.x, e.y ?? 0.2, e.z); this.shake = e.big ? 0.8 : 0.3; if (e.big) this.excite = Math.max(this.excite, 0.6); }
     if (['round', 'fell', 'kati', 'holed'].includes(e.type) || (e.type === 'arrow' && e.n === 10) || (e.type === 'pins' && ['strike', 'spare'].includes(e.key))) this.excite = 1;
     if (e.type === 'crash' && !this.viewers) this.shake = 0.5;
@@ -124,6 +126,35 @@ export class Stage {
     if (e.type === 'kick') this.excite = e.key === 'goal' || e.key === 'save' ? 1 : 0.3;
     if (e.type === 'finish' && e.place === 1) this.excite = 1;
     if (e.type === 'over') { this.excite = 1; this.party(); }
+  }
+  /** Dust, sparks and splashes for what just happened. */
+  smoke(e, a) {
+    const f = this.puffs, sand = this.sport === 'volleyball', grass = ['penalty', 'golf', 'archery'].includes(this.sport), dust = sand ? '#ecd3a0' : grass ? '#b9c98a' : '#d8d2c4', p = a?.p;
+    if (e.type === 'land' && e.x !== undefined) f.add(sand ? 14 : 5, e.x, 0.05, e.z, { color: dust, size: sand ? 0.3 : 0.14, speed: sand ? 1.5 : 0.8, up: sand ? 1.4 : 0.4, alpha: 0.55 });
+    if (e.type === 'jump' && p) f.add(sand ? 10 : 4, p.x, 0.05, p.z, { color: dust, size: 0.24, speed: 1.1, up: 0.5, alpha: 0.45 });
+    if (e.type === 'hit' && e.big) f.add(10, e.x, e.y, e.z, { color: '#ffd75a', size: 0.09, grow: 0.3, life: 0.35, speed: 3.4, up: 1, weight: 6, alpha: 1 });
+    if (e.type === 'blocked' && p) f.add(12, p.x, this.sport === 'bowling' ? 0.2 : 2.6, this.sport === 'bowling' ? -7.5 : 0, { color: '#ffe27a', size: 0.1, grow: 0.3, life: 0.4, speed: 2.4, up: 1, weight: 5, alpha: 1 });
+    if (e.type === 'splash' && e.x !== undefined) f.add(22, e.x, 0.05, e.z, { color: '#bfe9ff', size: 0.16, grow: 0.7, life: 0.7, speed: 1.5, up: 3, weight: 9, alpha: 0.9 });
+    if (e.type === 'boom') { f.add(26, e.x, 0.5, e.z, { color: '#ffb347', size: 0.7, grow: 2.2, life: 0.45, speed: 3, up: 1.6, alpha: 0.8 }); f.add(18, e.x, 0.6, e.z, { color: '#5a5550', size: 0.7, grow: 3, life: 1.1, speed: 1.4, up: 1.6, alpha: 0.5 }); this.shake = 1.1; }
+    if (e.type === 'impact' && e.bomb) f.add(24, e.x, 0.3, e.z, { color: '#6a6058', size: 0.4, grow: 3, life: 1, speed: 1.5, up: 1.4, alpha: 0.5 });
+    if (e.type === 'whack' && e.x !== undefined) f.add(e.big ? 12 : 6, e.x, e.y ?? 0.4, e.z, { color: '#fffaf0', size: 0.2, speed: 1.6, up: 0.8, life: 0.5, alpha: 0.6 });
+    if (e.type === 'chakri' && p) f.add(22, p.x, 0.9, p.z, { color: '#ffe27a', size: 0.22, speed: 4, up: 0.2, life: 0.45, alpha: 0.7 });
+    if (e.type === 'dash' && p && !p.vehicle) f.add(6, p.x, 0.08, p.z, { color: dust, size: 0.3, speed: 0.7, alpha: 0.5 });
+    if (['crash', 'bash', 'drift', 'boost', 'paid'].includes(e.type) && this.sport === 'rickshaw') { const q = e.type === 'bash' ? this.actors.get(e.to)?.p : p; if (q) f.add(e.type === 'drift' ? 6 : 12, q.x, 0.25, q.z, { color: { boost: '#ff9a3c', drift: '#e9e4da', paid: '#ffe04a' }[e.type] ?? '#d9b98a', size: 0.42, grow: 2.2, speed: 1.7, up: 1, life: 0.6, alpha: 0.6, wide: 1 }); }
+    if (['coin', 'gold'].includes(e.type)) f.add(14, e.x, 0.3, e.z, { color: '#ffe04a', size: 0.1, grow: 0.4, life: 0.6, speed: 1.3, up: 2.4, weight: 5, alpha: 1 });
+    if (e.type === 'prize') f.add(24, e.x, e.y, e.z, { color: '#ffe04a', size: 0.3, speed: 2.4, up: 1, life: 0.9, weight: 2, alpha: 1 });
+    if (e.type === 'arrow' && e.fire) f.add(20, e.x ?? 0, e.y ?? 1, (e.z ?? 0) + 0.2, { color: '#ff7a2a', size: 0.35, speed: 1.4, up: 1.6, life: 0.7, alpha: 0.8 });
+    if (e.type === 'zap') f.add(18, e.x, e.y, SKY.z, { color: '#cfe6ff', size: 0.4, speed: 3, up: 0.4, life: 0.5, alpha: 0.9 });
+    if (['glass', 'scared', 'kati'].includes(e.type) && e.x !== undefined) f.add(14, e.x, e.y, SKY.z, { color: e.type === 'glass' ? '#9fe8ff' : '#ffe27a', size: 0.32, speed: 2.4, up: 0.6, life: 0.6, alpha: 0.9 });
+  }
+  /** Smoke that keeps coming: drifting tyres, nitro flames, running feet, a burning arrow, gusts. */
+  trails(m, dt) {
+    if ((this.nextPuff = (this.nextPuff ?? 0) - dt) > 0) return; this.nextPuff = 0.05; const f = this.puffs;
+    if (this.sport === 'rickshaw') for (const p of m.players) { const w = place(p.s - 1.3, p.d); if (p.boost > 0) f.add(2, w.x, 0.45, w.z, { color: Math.random() < 0.5 ? '#ff8a2e' : '#ffd75a', size: 0.34, grow: 0.5, life: 0.28, speed: 0.6, up: 0.3, alpha: 0.95 }); else if ((p.drift ?? 0) > 0 || p.spin > 0) f.add(1, w.x, 0.15, w.z, { color: '#efeae0', size: 0.5, grow: 2.4, life: 0.6, speed: 0.6, alpha: 0.4, wide: 0.9 }); }
+    if (this.sport === 'archery') for (const a of m.flying) if (a.fire) f.add(3, a.x, a.y, a.z + 0.3, { color: Math.random() < 0.6 ? '#ff7a2a' : '#ffd24a', size: 0.22, grow: 1.4, life: 0.45, speed: 0.4, up: 0.5, alpha: 0.9 });
+    if (this.sport === 'brawl' && m.gust && Math.random() < 0.8) f.add(2, -Math.sign(m.gust) * 7, 0.4 + Math.random() * 2, (Math.random() - 0.5) * 9, { color: '#fff3df', size: 0.24, grow: 1.5, life: 1.1, speed: 0.2, up: 0, v: [m.gust * 24, 0, 0], alpha: 0.6 });
+    if (this.sport === 'brawl' && m.saand && m.t - m.saand.t > 1.5) f.add(2, m.saand.x, 0.1, m.saand.z, { color: '#d9b98a', size: 0.5, grow: 2, alpha: 0.5, wide: 0.6 });
+    if (['volleyball', 'brawl'].includes(this.sport)) for (const p of m.players) if (!p.out && p.y <= 0.02 && Math.hypot(p.vx ?? 0, p.vz ?? 0) > 2.6 && Math.random() < 0.35) f.add(1, p.x, 0.05, p.z, { color: this.sport === 'brawl' ? '#d9b08a' : '#ecd3a0', size: 0.2, speed: 0.4, up: 0.4, alpha: 0.4 });
   }
   party() { const f = this.focus ?? V(); this.bits.visible = true; for (const b of this.confetti) { b.p.set(f.x + (Math.random() - 0.5) * 9, 3.5 + Math.random() * 4, f.z + (Math.random() - 0.5) * 9); b.v.set((Math.random() - 0.5) * 1.4, -0.8 - Math.random(), (Math.random() - 0.5) * 1.4); } }
 
@@ -142,7 +173,7 @@ export class Stage {
   /** Tutorial: this player's figure repeats a movement while the camera watches. */
   coach(id, move) { for (const a of this.actors.values()) a.coach = null; if (!move) { this.coaching = null; return; } const a = this.actors.get(id) ?? this.actors.values().next().value; a.coach = { ...move, at: this.now }; this.coaching = a.p; }
   /** Three or four race views would each need their own shadow map; there the autos get a painted shadow instead. */
-  shade() { this.sun.castShadow = !this.plain && !(this.sport === 'rickshaw' && this.viewers?.length > 2); }
+  shade() { const one = !(this.split || this.viewers?.length > 1); for (const o of this.arena?.group.children ?? []) if (o.userData.beam) o.visible = one; /* beams would be drawn again for every view */ this.sun.castShadow = !this.plain && !(this.sport === 'rickshaw' && this.viewers?.length > 2); }
   setSharp(r) { this.renderer.setPixelRatio(r); this.w = 0; }
   /** Two views cost more than one, so split screen starts a little less sharp. Anything already lowered stays lowered. */
   fresh() { this.split ||= !!this.viewers && this.viewers.length > 1; this.shade(); const top = this.sharp * (!this.split ? 1 : this.viewers?.length > 2 ? 0.75 : 0.85); this.setSharp(this.split ? Math.min(top, this.renderer.getPixelRatio()) : this.wasSplit ? top : this.renderer.getPixelRatio()); this.wasSplit = this.split; }
@@ -181,7 +212,7 @@ export class Stage {
     }
     if (this.sport === 'brawl') { const on = m.players.filter(p => !p.out), x = on.reduce((a, p) => a + p.x, 0) / (on.length || 1), k = 0.62 + 0.38 * m.size / 5.6; return [V(x * 0.3, 6.6 * k, 10.4 * k), V(x * 0.3, 0.1, 0.5), 42]; }
     if (this.sport === 'kites') return [V(SKY.eye.x, SKY.eye.y, SKY.eye.z), V(0, SKY.eye.y + 1.05, SKY.eye.z - 14), 38];
-    return m.state === 'result' && m.outcome === 'save' ? [V(m.keeper.x * 0.5 + 1, 1.6, -4.6), V(m.keeper.x, 0.9, m.keeper.z), 44] : (() => { const f = m.spot, d = m.dir, one = !m.keeper.bot && m.shooter.bot; if (one) return [V(-f.x * 0.12, 2.1, -15.4), V(f.x * 0.7, 0.9, f.z), 46]; /* a person in goal looks out from behind the net */ return [V(f.x - d.fx * 6 + d.rx * 1.25, 1.95, f.z - d.fz * 6 + d.rz * 1.25), V(f.x + d.fx * 9 + d.rx * 0.2, 1.05, f.z + d.fz * 9), 38]; })();
+    return m.state === 'result' && m.outcome === 'save' ? [V(m.keeper.x * 0.5 + 1, 1.6, -4.6), V(m.keeper.x, 0.9, m.keeper.z), 44] : (() => { const f = m.spot, d = m.dir, mine = this.mine ?? [], one = mine.includes(m.keeper) && !mine.includes(m.shooter); if (one) return [V(-f.x * 0.12, 2.1, -15.4), V(f.x * 0.7, 0.9, f.z), 46]; /* a person in goal looks out from behind the net */ return [V(f.x - d.fx * 6 + d.rx * 1.25, 1.95, f.z - d.fz * 6 + d.rz * 1.25), V(f.x + d.fx * 9 + d.rx * 0.2, 1.05, f.z + d.fz * 9), 38]; })();
   }
   /** How far the archery sight zooms in: further targets get more. */
   scope(d) { return clamp(8.5 * 26 / d, 5, 9); }
@@ -189,7 +220,7 @@ export class Stage {
   frame(dt) {
     this.now += dt;
     const m = this.match, now = this.now, w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    if (!w || !h || !m) return;
+    if (!w || !h || !m || this.asleep) return;
     if (this.w !== w || this.h !== h) { this.renderer.setSize(w, h, false); this.w = w; this.h = h; }
     this.excite *= 1 - ease(m.state === 'over' ? 0 : 0.7, dt); this.shake *= 1 - ease(7, dt);
     this.arena.crowd(now, this.excite);
@@ -201,7 +232,7 @@ export class Stage {
       a.root.visible = !a.p.hidden;
       a.update(m, now, dt);
     }
-    this.kit?.update(m, now, dt);
+    this.kit?.update(m, now, dt); if (!this.demo) this.trails(m, dt); this.puffs.update(dt);
     // Rings: the outer one closes on the inner at the ideal moment to swing.
     this.rings.forEach(([inner, outer], i) => {
       const p = m.players[i], cue = m.cue, plan = m.c ? m.plan : cue && (cue.id === 'all' || cue.id === p?.id) ? cue : null, mine = p && plan && !this.demo && (m.c ? plan.id === p.id && m.state === 'rally' : !p.bot); inner.visible = !!p && !p.out && !this.demo && (!!m.c || !!mine || !!m.facing); outer.visible = !!mine; if (!p) return;
@@ -240,7 +271,7 @@ export class Stage {
       }
       const me = this.sport === 'archery' && list?.[k], hide = me && c.pos.z < 1 ? this.actors.get(me.id).root : null; const tag = me && !hide ? this.actors.get(me.id).tag : null; if (hide) hide.visible = false; if (tag) tag.visible = false;
       c.cam.position.copy(c.pos).add(V((Math.random() - 0.5) * 0.09 * this.shake, (Math.random() - 0.5) * 0.09 * this.shake, 0)); c.cam.lookAt(c.look); c.cam.updateProjectionMatrix();
-      r.setViewport(vx, vy, vw, vh); r.setScissor(vx, vy, vw, vh); r.render(this.scene, c.cam); if (hide) hide.visible = true; if (tag) tag.visible = true;
+      this.px.value = vh * r.getPixelRatio() / 2; r.setViewport(vx, vy, vw, vh); r.setScissor(vx, vy, vw, vh); r.render(this.scene, c.cam); if (hide) hide.visible = true; if (tag) tag.visible = true;
     });
   }
   focusOn(m, b, viewer) {

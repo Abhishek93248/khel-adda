@@ -20,6 +20,9 @@ button:disabled { opacity: .45; cursor: default; }
 #link { font-size: 15px; overflow-wrap: anywhere; color: #3d5650; margin: 4px 0 8px; user-select: all; }
 #joinCard select { color: #12251f; background: #e6ece8; padding: 6px 8px; font-size: 15px; max-width: 210px; }
 #joinCard label { font-size: 15px; }
+#invite { border-top: 2px solid #dfe7e2; margin-top: 14px; padding-top: 12px; text-align: left; } #invite h2 { font-size: 20px; line-height: 1.1; } #invite p { font-size: 15px; line-height: 1.3; color: #3d5650; margin: 4px 0 9px; } #invite .row { gap: 8px; flex-wrap: nowrap; }
+#invite input { font: inherit; font-size: 15px; min-width: 0; flex: 1; padding: 8px 10px; border: 2px solid #c6d3cc; border-radius: 8px; color: #12251f; background: #fff; } #invite input:focus-visible { outline: 3px solid #1f7350; } #invite button { color: #12251f; background: #e6ece8; padding: 8px 12px; font-size: 15px; white-space: nowrap; } #copy { background: var(--yellow) !important; font-weight: 700; }
+#watch { margin-top: 10px; } #watch label { white-space: nowrap; font-size: 14px !important; } #friend { max-width: 84px; text-transform: uppercase; }
 .note { font-size: 15px; line-height: 1.35; margin-top: 10px; color: #3d5650; }
 #setup { width: min(720px, 100%); background: #0d3b34f2; border-radius: 14px; padding: 22px 26px; display: grid; gap: 16px; }
 h1 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1; letter-spacing: -.01em; }
@@ -50,8 +53,12 @@ h1 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1; letter-spacing: -.01em
 .side small { display: block; font-size: 15px; letter-spacing: .12em; line-height: 1; }
 #progress { position: absolute; top: 88px; width: 100%; text-align: center; font-size: 19px; text-shadow: 0 1px 8px #000c; }
 #shout { position: absolute; top: 15%; width: 100%; }
-#meme { width: max-content; max-width: 92%; margin: 12px auto 0; display: flex; align-items: center; gap: 14px; visibility: hidden; --r: 0deg; } #meme b { font-size: clamp(54px, 7vw, 104px); line-height: 1; filter: drop-shadow(0 4px 6px #0008); }
-#meme span { padding: 6px 18px 9px; background: #fff; color: #111; border-radius: 4px 16px 16px 16px; font-size: clamp(24px, 3vw, 46px); font-weight: 800; line-height: 1.08; box-shadow: 0 5px 0 var(--yellow); }
+#meme { width: max-content; max-width: 92%; margin: 12px auto 0; display: flex; align-items: center; gap: 14px; visibility: hidden; --r: 0deg; } #meme b { font-size: clamp(44px, 5vw, 78px); line-height: 1; filter: drop-shadow(0 4px 6px #0008); }
+/* where the action is high up, the joke goes below it */
+body:is([data-game=archery], [data-game=brawl], [data-game=kites], [data-game=golf]) #meme { position: fixed; left: 0; right: 0; bottom: 12%; margin: 0 auto; } body[data-game=kites] #meme { bottom: 25%; }
+#hud::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, #0000 58%, #0a0f1e4d 100%); } /* darker corners draw the eye to the middle */
+#meme em { display: block; width: max-content; margin: 0 0 -5px 10px; padding: 1px 12px 7px; border-radius: 8px 8px 0 0; background: var(--who); color: #fff; font-style: normal; font-weight: 700; font-size: clamp(16px, 1.5vw, 24px); }
+#meme span { display: block; position: relative; padding: 6px 18px 9px; background: #fff; color: #111; border-radius: 4px 16px 16px 16px; font-size: clamp(22px, 2.4vw, 38px); font-weight: 800; line-height: 1.08; box-shadow: 0 5px 0 var(--yellow); }
 #meme.tilt0 { --r: -3deg; } #meme.tilt1 { --r: 2.5deg; } #meme.on { visibility: visible; transform: rotate(var(--r)); animation: pop .34s ease-out; } #meme.on b { animation: wobble .5s ease-in-out 3 alternate; }
 @keyframes pop { from { transform: scale(.3) rotate(-14deg); } 65% { transform: scale(1.12) rotate(4deg); } } @keyframes wobble { from { transform: rotate(-12deg); } to { transform: rotate(12deg) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { #meme.on, #meme.on b, .view em.on { animation: none; } }

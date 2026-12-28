@@ -99,3 +99,16 @@ test('hosted mode: no certificate server, public address in the code, rooms surv
     assert.equal((await open({ t: 'hello', room: a.msg.code, token: token(3), name: 'A' })).msg.id, id);
   } finally { c.kill(); }
 });
+
+test('many laptops: viewers follow the host, may act, and one takes over when the host leaves', async () => {
+  const host = client({ t: 'display', sid: 'aaaaaaaa' }), room = await host.next(m => m.t === 'room'); assert.equal(room.role, 'host');
+  const view = client({ t: 'display', room: room.code, watch: true, sid: 'bbbbbbbb' }), seen = await view.next(m => m.t === 'room'); assert.equal(seen.role, 'viewer'); assert.equal(seen.code, room.code); assert.equal(seen.key, undefined, 'a viewer does not get the key');
+  assert.equal((await host.next(m => m.t === 'screens' && m.screens.length === 2)).fresh, 'bbbbbbbb');
+  const p = client({ t: 'hello', room: room.code, token: token(3), name: 'P', screen: 'bbbbbbbb' }); await p.next(m => m.t === 'ok'); assert.equal((await host.next(m => m.t === 'join')).screen, 'bbbbbbbb');
+  view.send({ t: 'act', a: ['game', 'golf'] }); assert.deepEqual((await host.next(m => m.t === 'act')).a, ['game', 'golf']);
+  view.send({ t: 'see', m: { t: 'fake' } }); host.send({ t: 'see', m: { t: 'look', n: 1 } }); assert.equal((await view.next(m => m.t === 'look' || m.t === 'fake')).n, 1);
+  host.ws.close(); const now = await view.next(m => m.t === 'room'); assert.equal(now.role, 'host'); assert.equal(now.phones.length, 1);
+  view.send({ t: 'all', m: { t: 'state' } }); await p.next(m => m.t === 'state');
+  const none = client({ t: 'display', room: 'ZZZZ', watch: true }); assert.equal((await none.next(m => m.t === 'none')).t, 'none');
+  assert.equal((await fetch(`http://localhost:${PORT}/voice/join-0.mp3`)).headers.get('content-type'), 'audio/mpeg'); for (const c of [view, p, none]) c.ws.close();
+});

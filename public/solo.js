@@ -56,6 +56,7 @@ export class Contest {
 export const GOAL = { z: -11, w: 3.66, h: 2.44 };
 // Where each round's ball lies (sideways, metres from goal) and how many defenders stand in the wall.
 const SPOTS = [[0, 12, 0], [-2.5, 17, 3], [3.5, 17, 3], [-6, 16, 4], [5.5, 19, 4], [0, 21, 5], [-4, 19, 5]], GAP = 6.5;
+export const HOOP = 0.42; // rings in the corners: a goal through one counts double
 export const swell = t => 1 - Math.abs(((t * 0.75) % 2) - 1); // power bar: fills, then empties again
 export class Penalties extends Contest {
   constructor(o) {
@@ -88,11 +89,14 @@ export class Penalties extends Contest {
     this.wall = wall ? { n: wall, x: sx + fx * GAP + (sx <= 0 ? -1 : 1) * 0.45, z: sz + fz * GAP, half: wall * 0.26 + 0.08, f: GAP / d } : null;
     this.extras.forEach((e, i) => { e.hidden = i >= wall; if (e.hidden) return; const k = (i - (wall - 1) / 2) * 0.52; Object.assign(e, { x: this.wall.x + this.dir.rx * k, z: this.wall.z + this.dir.rz * k, y: 0, face: Math.atan2(-fx, fz), anim: { name: 'wall', at: this.t, hold: true } }); });
     Object.assign(this.ball, { x: sx, y: 0.11, z: sz, vx: 0, vy: 0, vz: 0 });
-    this.dive = null; this.shot = null; this.outcome = null; this.charge = null; this.cue = null; this.jumpAt = null;
+    this.hoops = round >= 1 ? (round % 2 ? [[-1, 1]] : [[1, 1], [-1, 0]]).map(([a, b]) => ({ x: a * (sx > 0 ? -1 : 1) * (GOAL.w - 0.55), y: b ? GOAL.h - 0.55 : 0.55 })) : [];
+    this.wind = round >= 2 ? Math.round((this.rng() * 2 - 1) * Math.min(2.6, 0.9 + round * 0.4) * 10) / 10 : 0; // pushes the ball sideways; the dots do not know about it
+    this.scramble = null; this.dive = null; this.shot = null; this.outcome = null; this.charge = null; this.cue = null; this.jumpAt = null;
     this.go('aim');
     this.emit('ready', { id: this.shooter.id });
   }
   task(id) {
+    if (this.state === 'rebound') return id === this.shooter.id ? { title: 'Loose ball! Tap!', hint: 'Be faster than the keeper.', act: true } : id === this.keeper.id ? { title: 'Grab it! Tap!', hint: 'Be faster than the shooter.', act: true } : { title: 'Loose ball!', hint: '' };
     if (id === this.shooter?.id) return this.state === 'aim' ? { title: 'Point, hold, let go', hint: 'Point your phone at the goal. Hold the screen for power and let go to shoot. Tilt your wrist to curl it round the wall.', act: true, mode: 'aim', power: true } : { title: 'Shot taken', hint: '' };
     if (id === this.keeper?.id) return { title: 'You are in goal', hint: 'When the ball is kicked, swing left or right to dive. Up = high, down = low.', act: false };
     return { title: 'Watching', hint: `${this.shooter?.name} to shoot.` };
@@ -101,8 +105,16 @@ export class Penalties extends Contest {
   get target() { const p = this.shooter; return { x: (p.px ?? 0) * 4, y: clamp(1.15 + (p.py ?? 0) * 1.7, 0.15, 2.9), curl: Math.abs(p.roll ?? 0) < 0.12 ? 0 : (p.roll ?? 0) * 3.2 }; }
   get power() { return this.charge === null ? 0 : swell(this.t - this.charge); }
   path(to, power, f) { const a = this.spot, bend = 4 * f * (1 - f), arc = (0.25 + to.y * 0.42 + (1 - power) * 0.9) * (this.wall ? 1.15 : 0.6); return { x: a.x + (to.x - a.x) * f - this.dir.rx * to.curl * bend * 0.62, y: 0.11 + (to.y - 0.11) * f + arc * bend, z: a.z + (GOAL.z - a.z) * f - this.dir.rz * to.curl * bend * 0.62 }; }
+  /** How far the wind has moved the ball after a share f of its way. */
+  gale(f) { return this.wind * 0.42 * f * f; }
   blocked(to, power, lift = 0) { const w = this.wall; if (!w) return false; const q = this.path(to, power, w.f), off = Math.abs((q.x - w.x) * this.dir.rx + (q.z - w.z) * this.dir.rz); return off < w.half && q.y < 1.88 + lift && q.y > lift - 0.05; }
+  /** After a spilled save the first tap wins the ball. */
+  tap(id) {
+    if (this.state !== 'rebound' || this.stateT < 0.25 || this.scramble) return; const s = this.shooter, k = this.keeper, p = id === s.id ? s : id === k.id ? k : null; if (!p) return;
+    if (this.stateT - p.lag < 0.15) return; const goal = p === s && this.rng() < 0.85; this.scramble = p.id; this.act(p, p === s ? 'kick' : 'block'); const b = this.ball; b.vx = p === s ? (b.x > 0 ? -3 : 3) : 0; b.vy = p === s ? 3 : 1; b.vz = p === s ? -9 : 3; this.again = true; this.finishKick(goal ? 'goal' : p === s ? 'wide' : 'save');
+  }
   hold(id, on) {
+    if (on && this.state === 'rebound') return this.tap(id);
     if (id !== this.shooter.id || this.state !== 'aim' || this.stateT < 0.6) return;
     if (on) this.charge ??= this.t; else if (this.charge !== null) this.shoot(this.target, Math.max(0.12, this.power));
   }
@@ -112,6 +124,7 @@ export class Penalties extends Contest {
     if (this.keeper.bot) { const read = this.rng() < 0.42 / this.level; this.botDive = { late: 0.1 + this.rng() * 0.16, x: read ? this.shot.to.x + this.gauss() * 0.5 : (this.rng() * 2 - 1) * 3, y: read ? this.shot.to.y : this.rng() * 2.2 }; }
   }
   swing(id, s) {
+    if (this.state === 'rebound') { this.tap(id); return true; }
     const p = this.keeper, aim = clamp(+s.aim || 0, -1, 1); if (id !== p.id || this.dive || !(this.state === 'flight' || (this.state === 'runup' && this.t > this.kickAt - 0.2))) return false;
     const x = Math.abs(aim) < 0.2 ? p.x : Math.sign(aim) * (1.5 + 1.5 * Math.abs(aim)); this.leap(x, { over: 0.4, flat: 1.15, under: 2 }[s.kind] ?? 1.1, clamp(+s.ago / 1000 || 0, 0, 0.25) + 0.08 + p.lag); return true;
   }
@@ -133,10 +146,13 @@ export class Penalties extends Contest {
         this.emit('turn', { id: k.id, inSec: 0.1 });
       }
     } else if (this.state === 'flight') {
-      const f = clamp((this.t - this.start) / this.time, 0, 1), o = { x: b.x, y: b.y, z: b.z }, q = this.path(this.shot.to, this.shot.power, f); Object.assign(b, q); b.vx = (b.x - o.x) / dt; b.vy = (b.y - o.y) / dt; b.vz = (b.z - o.z) / dt;
+      const f = clamp((this.t - this.start) / this.time, 0, 1), o = { x: b.x, y: b.y, z: b.z }, q = this.path(this.shot.to, this.shot.power, f); q.x += this.gale(f); Object.assign(b, q); b.vx = (b.x - o.x) / dt; b.vy = (b.y - o.y) / dt; b.vz = (b.z - o.z) / dt;
       if (this.wall && !this.shot.past && f >= this.wall.f) { this.shot.past = true; if (this.blocked(this.shot.to, this.shot.power, this.lift())) return this.decide('wall'); }
       if (k.bot && this.botDive && this.t >= this.start + this.botDive.late) { this.leap(this.botDive.x, this.botDive.y); this.botDive = null; }
       if (f >= 1 && (this.dive || k.bot || this.t > this.arrive + Math.min(0.2, k.lag))) this.decide();
+    } else if (this.state === 'rebound') {
+      b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < 0.11) { b.y = 0.11; b.vy *= -0.5; b.vx *= 0.96; b.vz *= 0.9; } p.vz = -3.4; p.z = Math.max(b.z + 0.9, p.z - 6 * dt); p.x += (b.x + 0.3 - p.x) * Math.min(1, dt * 5);
+      for (const [q, base] of [[p, 0.55], [k, 0.68]]) if (q.bot) { q.reactAt ??= base + this.rng() * 0.5 * this.level; if (this.stateT > q.reactAt) this.tap(q.id); } if (this.state === 'rebound' && this.stateT > 1.8) { this.scramble = k.id; this.finishKick('save'); }
     } else if (this.state === 'result') {
       if (this.outcome === 'goal') { b.vz *= 1 - dt * 5; b.vx *= 1 - dt * 5; }
       b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < 0.11) { b.y = 0.11; b.vy *= -0.5; b.vx *= 0.97; b.vz *= 0.97; }
@@ -150,13 +166,17 @@ export class Penalties extends Contest {
     const b = this.ball, d = this.dive, p = this.shooter, k = this.keeper, wide = Math.abs(b.x) > GOAL.w - 0.05 || b.y > GOAL.h - 0.02;
     const at = d ? d.from + (d.x - d.from) * clamp((this.t - d.t + 0.08) / 0.42, 0, 1) : k.x, low = d ? Math.min(d.from, at) : at, high = d ? Math.max(d.from, at) : at;
     const saved = !why && !wide && b.x > low - 0.5 && b.x < high + 0.5 && (d ? Math.abs(b.y - d.y) < 1.1 || Math.abs(b.x - d.from) < 0.4 && b.y < 2 : b.y < 1.9);
-    this.outcome = why ?? (wide ? (Math.abs(Math.abs(b.x) - GOAL.w) < 0.12 && b.y < GOAL.h ? 'post' : 'wide') : saved ? 'save' : 'goal'); this.cue = null;
-    p.marks.push(this.outcome === 'goal');
-    if (this.outcome === 'goal') { p.points++; b.vz = -7; p.anim = { name: 'cheer', at: this.t, hold: true }; }
-    else { p.anim = { name: 'sad', at: this.t, hold: true }; if (saved) { k.saves++; b.vz = 5; b.vx *= 0.4; b.vy = 2.5; } else if (why || this.outcome === 'post') { b.vz *= -0.35; b.vx *= -0.3; b.vy = 2; } else { b.vz = Math.min(b.vz, -9); } }
-    this.go('result');
-    this.emit('kick', { key: this.outcome, id: p.id, keeper: k.id });
+    const what = why ?? (wide ? (Math.abs(Math.abs(b.x) - GOAL.w) < 0.12 && b.y < GOAL.h ? 'post' : 'wide') : saved ? 'save' : 'goal'); this.cue = null; this.again = false; p.reactAt = k.reactAt = undefined;
+    if (what === 'save' && this.round > 1 && this.rng() < 0.38) { k.saves++; b.vz = 4.2; b.vx = (this.rng() - 0.5) * 3; b.vy = 2.6; this.go('rebound'); this.emit('rebound', { id: p.id, keeper: k.id }); return; }
+    if (saved && what === 'save') k.saves++; this.finishKick(what);
   }
-  note() { return this.state === 'over' ? '' : this.round > this.rounds ? 'Sudden death' : `Round ${this.round} of ${this.rounds}${this.wall ? `, ${Math.round(Math.hypot(this.spot.x, this.spot.z - GOAL.z))} m with a wall of ${this.wall.n}` : ', no wall'}`; }
+  finishKick(what) {
+    const b = this.ball, p = this.shooter, k = this.keeper; this.outcome = what; p.marks.push(what === 'goal'); p.vz = 0; const ring = what === 'goal' && !this.again && this.hoops.some(h => Math.hypot(b.x - h.x, b.y - h.y) < HOOP + 0.06), saved = what === 'save';
+    if (what === 'goal') { p.points += ring ? 2 : 1; b.vz = -7; p.anim = { name: 'cheer', at: this.t, hold: true }; }
+    else { p.anim = { name: 'sad', at: this.t, hold: true }; if (this.again) { /* already kicked */ } else if (saved) { b.vz = 5; b.vx *= 0.4; b.vy = 2.5; } else if (what === 'wall' || what === 'post') { b.vz *= -0.35; b.vx *= -0.3; b.vy = 2; } else b.vz = Math.min(b.vz, -9); }
+    this.go('result');
+    this.emit('kick', { key: what, ring, again: this.again, id: p.id, keeper: k.id });
+  }
+  note() { return this.state === 'over' ? '' : this.round > this.rounds ? 'Sudden death' : `Round ${this.round} of ${this.rounds}${this.wall ? `, ${Math.round(Math.hypot(this.spot.x, this.spot.z - GOAL.z))} m with a wall of ${this.wall.n}` : ', no wall'}${this.wind ? `  |  Wind ${this.wind < 0 ? '←' : '→'} ${Math.abs(this.wind).toFixed(1)}: aim off` : ''}${this.hoops.length ? '  |  Through a ring: 2 goals' : ''}`; }
   summary() { const k = this.players.reduce((a, p) => p.saves > a.saves ? p : a); return k.saves ? `Best keeper: ${k.name}, ${k.saves} ${k.saves === 1 ? 'save' : 'saves'}` : ''; }
 }

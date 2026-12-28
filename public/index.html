@@ -18,6 +18,8 @@
     <p id="link"></p>
     <label id="netRow" hidden>Network <select id="net"></select></label>
     <p class="note" id="note">Same Wi-Fi as this computer. Your phone will warn that the connection isn't private: choose Advanced (or Show Details), then continue.</p>
+    <div id="invite"><h2>Play on more laptops</h2><p id="screens"></p><div class="row"><input id="share" readonly aria-label="Link to this game"><button id="copy">Copy link</button></div>
+    <form id="watch" class="row"><label for="friend">This game: <b id="code"></b>. Join another:</label><input id="friend" maxlength="4" placeholder="CODE" autocomplete="off"><button>Go</button></form></div>
   </section>
   <section id="setup">
     <h1>Khel Adda</h1>
@@ -43,7 +45,7 @@
   <div id="panels"></div>
   <section id="tryout" hidden><h2>Practice game</h2><p>Nothing counts yet. Try these:</p><ul id="tryList"></ul><button id="trySkip">Start the real match</button></section>
   <div id="power" hidden><i></i><b></b></div>
-  <div id="shout"><p id="call" role="status"></p><p id="meme"><b></b><span></span></p></div>
+  <div id="shout"><p id="call" role="status"></p><div id="meme"><b></b><div><em></em><span></span></div></div></div>
   <p id="speed"></p>
   <div id="tools"><button id="sound">Sound on</button><button id="tune">Music on</button><button id="voice">Voice on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
 </div>
