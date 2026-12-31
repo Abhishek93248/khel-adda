@@ -23,5 +23,5 @@ test('element ids used by the scripts are in the pages', () => {
 });
 
 test('every game and every person has a picture', async () => {
-  const { existsSync } = await import('node:fs'), at = f => new URL(`../public/art/${f}.webp`, import.meta.url); for (const g of ['badminton', 'table', 'tennis', 'volleyball', 'brawl', 'kites', 'rickshaw', 'golf', 'archery', 'bowling', 'penalty', ...'abcdefgh'.split('').map(c => `look-${c}`)]) assert.ok(existsSync(at(g)), g);
+  const { existsSync } = await import('node:fs'), at = f => new URL(`../public/art/${f}.webp`, import.meta.url); for (const g of ['badminton', 'table', 'tennis', 'volleyball', 'fruit', 'rope', 'rickshaw', 'golf', 'archery', 'bowling', 'penalty', ...'abcdefgh'.split('').map(c => `look-${c}`)]) assert.ok(existsSync(at(g)), g);
 });

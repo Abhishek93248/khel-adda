@@ -35,9 +35,14 @@ export function mergeStatic(root, { shadows = false, cell = 0 } = {}) {
       at += p.count;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (key === 'lit') g.setAttribute('layer', new THREE.BufferAttribute(lay, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const mesh = new THREE.Mesh(g, paint[key] ??= key === 'basic' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : surfaceMaterial());
+    const mesh = new THREE.Mesh(g, paint[key] ??= key === 'basic' ? new THREE.MeshBasicMaterial({ vertexColors: true }) : surfaceMaterial({}, !shadows));
     mesh.castShadow = shadows; mesh.receiveShadow = !shadows && key === 'lit'; mesh.matrixAutoUpdate = false; root.add(mesh);
   }
   for (const o of gone) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   return root;
 }
+
+/** A colour, or 'colour|surface' for something with a grain to it (see KIND in surface.js). */
+export const lam = c => { const [color, kind] = c.split('|'), m = new THREE.MeshLambertMaterial({ color }); if (kind) m.userData.kind = kind; return m; };
+export const builder = () => { const g = new THREE.Group(); const add = (geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, color.isMaterial ? color : lam(color)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; }; return { g, add, done: () => mergeStatic(g, { shadows: true }) }; };
+export const Box = (w, h, d) => new THREE.BoxGeometry(w, h, d), Ball = (r, a = 12, b = 8) => new THREE.SphereGeometry(r, a, b), Tube = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);

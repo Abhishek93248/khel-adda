@@ -165,3 +165,17 @@ test('power-ups are fair: both sides get them, nobody runs dry, matches still en
 test('a short press sets off a charged ability, once', () => {
   const m = new Match({ teams: [[{ id: 'a', name: 'A' }], bots(1, 1)[1]], rng: seeded(3), powers: true }), p = m.player('a'); p.energy = 1; p.ability = 'reach'; m.hold('a', true); m.update(1 / 30); m.hold('a', false); assert.equal(p.ability, null); assert.equal(p.energy, 0); assert.ok(p.fx.reach); m.hold('a', true); m.hold('a', false); assert.equal(p.ability, null);
 });
+
+test('backhands: chosen by where the ball comes, or by the player, and every stroke has one', () => {
+  for (const sport of ['badminton', 'table', 'tennis']) {
+    const count = { fore: 0, back: 0 }; for (let seed = 1; seed <= 3; seed++) play(new Match({ sport, teams: bots(1, 1), target: 7, rng: seeded(seed) }), e => { if (e.type === 'hit' && e.hand) { count[e.hand]++; assert.equal(e.hand === 'back', e.shot.startsWith('backhand'), e.shot); } });
+    assert.ok(count.back > 0.2 * (count.back + count.fore), `${sport} ${JSON.stringify(count)}`); assert.ok(count.fore > count.back * 0.7, `${sport} ${JSON.stringify(count)}`);
+    const m = new Match({ sport, teams: [[{ id: 'h', name: 'H' }], bots(1, 1)[1]], target: 7, rng: seeded(4) }); let asked = 0, got = 0, want = null, due = null; // the racket held out to one side decides
+    for (let s = 0; s < 400 && m.state !== 'over'; s += 1 / 60) {
+      if (m.state === 'serve' && m.server.id === 'h' && m.stateT > 1.2) m.swing('h', { kind: 'under', power: 0.6, aim: 0 });
+      if (due && m.t >= due) { due = null; m.swing('h', { kind: 'flat', power: 0.5, aim: 0 }); }
+      m.update(1 / 60); for (const e of m.takeEvents()) { if (e.type === 'turn' && e.id === 'h') { want = e.hand === 'back' ? 'fore' : 'back'; due = m.plan.at + 0.07; if (!m.side('h', want)) want = null; } if (e.type === 'hit' && e.id === 'h' && e.hand && want) { asked++; got += e.hand === want; want = null; } }
+    }
+    assert.ok(asked > 5 && got === asked, `${sport}: ${got} of ${asked}`);
+  }
+});

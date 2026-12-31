@@ -4,14 +4,14 @@ import { Bowling, tenpin } from '../public/bowling.js';
 import { Archery } from '../public/archery.js';
 import { Rickshaw } from '../public/race.js';
 import { Golf, HOLES } from '../public/golf.js';
-import { Brawl } from '../public/brawl.js';
-import { Kites } from '../public/kite.js';
+import { Fruit, LANE } from '../public/fruit.js';
+import { Rope, PIT } from '../public/rope.js';
 const seeded = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const people = (n, human = 0) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, bot: i >= human }));
 const make = (Game, n, seed, human = 0, length = 'normal') => { const players = people(n, human); return new Game({ players, teams: [players.filter((_, i) => i % 2 === 0), players.filter((_, i) => i % 2)], rng: seeded(seed), length }); };
 const play = (m, each = () => {}, limit = 1500) => { let s = 0; for (; s < limit && m.state !== 'over'; s += 1 / 60) { each(null, s); m.update(1 / 60); for (const e of m.takeEvents()) each(e, s); } return s; };
 
-for (const [name, Game] of Object.entries({ Bowling, Archery, Rickshaw, Golf, Brawl, Kites })) for (const n of [2, 3, 4]) test(`${name} with ${n} players finishes`, () => {
+for (const [name, Game] of Object.entries({ Bowling, Archery, Rickshaw, Golf, Fruit, Rope })) for (const n of [2, 3, 4]) test(`${name} with ${n} players finishes`, () => {
   const seen = {}, secs = [], points = [];
   for (let seed = 1; seed <= 4; seed++) { const m = make(Game, n, seed); secs.push(play(m, e => { if (e) { const k = e.key ?? e.how ?? e.what ?? e.type; seen[k] = (seen[k] ?? 0) + 1; } })); assert.equal(m.state, 'over'); points.push((m.score ?? m.players.map(p => p.points)).join('-')); assert.ok(m.players.every(p => Number.isFinite(p.x + p.z + p.points))); assert.ok(m.board().length && typeof m.summary() === 'string' && m.winners.length); }
   console.log(name, n, 'secs', secs.map(Math.round).join(), points.join(' '), JSON.stringify(seen));
@@ -38,19 +38,40 @@ test('golf: every hole can be finished, and a gentle swing goes less far', () =>
   const done = Object.fromEntries(HOLES.map(h => [h.name, 0])); for (let seed = 1; seed <= 5; seed++) { const m = make(Golf, 4, seed, 0, 'long'); play(m, e => { if (e?.type === 'sunk') done[m.hole.name]++; }); } console.log('holed out of 20', JSON.stringify(done)); assert.ok(Object.values(done).every(n => n >= 8));
   const far = power => { const m = make(Golf, 2, 1, 2); until(m, 'play'); const p = m.players[0], z = p.ball.z; m.swing('p0', { kind: 'under', power }); run(m, 0.7); return z - p.ball.z; }; assert.ok(far(0.1) > 0.3 && far(0.4) > far(0.1) * 1.8);
 });
-test('pillow fight: hits push further as damage grows, a dodge avoids them', () => {
-  const hit = ({ hurt = 0, dodge = false }) => { const m = make(Brawl, 2, 1, 2); until(m, 'fight'); const [a, b] = m.players; Object.assign(a, { x: 0, z: 0 }); Object.assign(b, { x: 0, z: -1.2, hurt }); m.dropAt = 1e9; m.swing('p0', { kind: 'flat', power: 0.6 }); if (dodge) { m.aim('p1', 0, 1); m.tap('p1'); } const seen = run(m, 0.6); return { far: Math.hypot(b.x, b.z), whack: seen.some(e => e.type === 'whack') }; };
-  assert.ok(hit({ hurt: 100 }).far > hit({}).far + 0.5); assert.equal(hit({}).whack, true); assert.equal(hit({ dodge: true }).whack, false);
+/** A fruit game with one wave of the wanted shape hanging in the air in front of the first player. */
+const hang = shape => { const m = make(Fruit, 2, 3, 2); until(m, 'slice'); m.things = []; m.waveAt = 1e9; m.hapusAt = 1e9; m.deck = [shape]; m.throwWave(); run(m, 1.25); return m; };
+const cut = (m, s) => { m.swing('p0', { aim: 0, power: 0.4, ...s }); return run(m, 0.05); };
+test('fruit: the direction of the swing is the direction of the cut', () => {
+  const n = (shape, kind) => cut(hang(shape), { kind }).find(e => e.type === 'slice')?.count ?? 0;
+  assert.equal(n('row', 'flat'), 3); assert.equal(n('row', 'over'), 1); assert.equal(n('stack', 'over'), 3); assert.equal(n('stack', 'under'), 3); assert.equal(n('stack', 'flat'), 1);
+  const same = hang('row'); assert.equal(same.things.filter(o => o.lane === 0).map(o => o.kind).join(), same.things.filter(o => o.lane === 1).map(o => o.kind).join()); // the same fruit for everyone
 });
-test('kites: yanking only cuts a string that is crossed', () => {
-  const cut = crossed => { const m = make(Kites, 2, 1, 2); until(m, 'fly'); const [a, b] = m.players; a.safe = b.safe = 0; for (const [p, x] of crossed ? [[a, 7], [b, -7]] : [[a, -7], [b, 7]]) { p.wantX = x; p.wantY = 10; p.kite.x = x; p.kite.y = 10; } m.things = []; m.nextThing = 1e9; let n = 0; for (let i = 0; i < 7; i++) { m.swing('p0', { kind: 'under', power: 1 }); n += run(m, 0.6).filter(e => e.type === 'kati').length; } return n; };
-  assert.ok(cut(true) >= 1); assert.equal(cut(false), 0);
+test('fruit: bombs hurt only the wrong cut, and doing nothing when there are only bombs is right', () => {
+  const bang = (shape, kind) => { const m = hang(shape); m.players[0].points = 20; const e = cut(m, { kind }); return [e.some(x => x.type === 'sutli'), e.some(x => x.type === 'slice')]; };
+  assert.deepEqual(bang('rowbomb', 'flat'), [false, true]); assert.deepEqual(bang('stackbomb', 'over'), [false, true]); assert.equal(bang('stackbomb', 'flat')[0], true); assert.equal(bang('bombs', 'over')[0], true);
+  const m = hang('bombs'); m.players[0].points = 20; m.players[0].chain = 3; run(m, 2); assert.equal(m.players[0].points, 20); assert.equal(m.players[0].chain, 3);
+});
+test('fruit: a coconut takes one hard swing or two soft ones, a late phone still counts, juice brings the storm', () => {
+  assert.ok(cut(hang('big'), { kind: 'over', power: 0.8 }).some(e => e.type === 'slice')); const m = hang('big'); assert.ok(cut(m, { kind: 'over', power: 0.3 }).some(e => e.type === 'nick')); run(m, 0.2); assert.ok(cut(m, { kind: 'over', power: 0.3 }).some(e => e.type === 'slice'));
+  const l = hang('row'); run(l, 0.2); assert.equal(cut(l, { kind: 'flat', ago: 200 }).find(e => e.type === 'slice').sweet, true);
+  const j = hang('row'), p = j.players[0]; j.tap('p0'); assert.equal(p.fever, 0); p.juice = 1; j.tap('p0'); assert.ok(p.fever > 0); const before = j.things.length; run(j, 1); assert.ok(j.things.filter(o => o.lane === 0).length > 2, `${before}`);
+  for (const o of j.things) assert.ok(Math.abs(j.where(o, o.top).x - j.players[o.lane].x) < LANE.gap / 2 + 0.2); // nobody's fruit hangs in front of someone else
+});
+const tug = () => { const m = make(Rope, 2, 4, 2); until(m, 'pull'); m.orbAt = 1e9; const beat = (kind = 'pull', at = 0.8) => { m.beats = [{ n: (m.beats.at(-1)?.n ?? 0) + 1, at: m.t + at, kind, rung: true, told: true }]; for (let i = 1; i < 4; i++) m.beats.push({ n: m.beats[0].n + i, at: m.t + at + 5 * i, kind: 'pull', rung: true, told: true }); }; return { m, beat, a: m.players[0], b: m.players[1] }; };
+const pull = (o, off, id = 'p0', kind) => { o.beat(kind); run(o.m, 0.8 + off); o.m.swing(id, { kind: 'under', power: 0.6 }); return run(o.m, 0.05).filter(e => e.id === id).map(e => e.grade ?? e.type); };
+test('tug of war: pulling on the beat moves the knot, off the beat does not, a red hand trips you', () => {
+  const g = tug(); assert.deepEqual(pull(g, 0), ['perfect']); run(g.m, 0.4); assert.ok(g.m.lead(g.a) > 0.2 && g.m.lead(g.b) < -0.2); assert.deepEqual(pull(tug(), 0.2), ['good']); assert.deepEqual(pull(tug(), -0.6), ['offbeat']); const f = tug(); assert.deepEqual(pull(f, 0, 'p0', 'stop'), ['foul']); assert.ok(f.a.trip > 0); run(f.m, 0.4); assert.ok(f.m.lead(f.a) < 0);
+  const far = dug => { const t = tug(); if (dug) t.m.hold('p1', true); pull(t, 0); run(t.m, 0.6); return t.m.lead(t.a); }; assert.ok(far(true) < far(false) * 0.7); // heels dug in
+  const l = tug(); l.beat(); run(l.m, 1); l.m.swing('p0', { kind: 'flat', power: 0.6, ago: 200 }); assert.equal(run(l.m, 0.05).find(e => e.type === 'heave').grade, 'perfect'); // a slow phone is not punished
+});
+test('tug of war: a quick tap makes the puller fall, holding does not, and being dragged in ends the round', () => {
+  const trick = secs => { const t = tug(); t.beat(); run(t.m, 0.75 - secs); t.m.hold('p1', true); run(t.m, secs); t.m.hold('p1', false); run(t.m, 0.05); t.m.swing('p0', { kind: 'under', power: 0.6 }); return run(t.m, 0.05).some(e => e.type === 'tricked'); }; assert.equal(trick(0.1), true); assert.equal(trick(0.5), false);
+  const t = tug(); Object.assign(t.m.knot, { x: t.a.dx * (PIT.slide + 0.1), z: 0 }); const e = run(t.m, 0.1); assert.deepEqual([e.find(x => x.type === 'mud')?.id, e.find(x => x.type === 'champ')?.id], ['p1', 'p0']); assert.ok(t.a.points > t.b.points);
 });
 test('ten-pin scoring', () => {
   assert.equal(tenpin([[10], [10], [10, 10, 10]], 3), 90); assert.equal(tenpin([[7, 3], [4, 2]], 5), 20); assert.equal(tenpin([[3, 4], [10], [2, 5]], 5), 31);
 });
-test('new tricks: Chakri, neat dodge, Agni baan, shield, passenger, golden pin and coins', () => {
-  const b = make(Brawl, 2, 1, 2); until(b, 'fight'); const [x, y] = b.players; b.dropAt = 1e9; for (let i = 0; i < 3; i++) { Object.assign(x, { x: 0, z: 0, kx: 0, kz: 0, stun: 0, hitting: null }); Object.assign(y, { x: 0, z: -1.2, y: 0, hurt: 0, kx: 0, kz: 0, stun: 0 }); b.swing('p0', { kind: 'flat', power: 0.6 }); run(b, 0.8); } assert.equal(x.spin, true);
+test('new tricks: Agni baan, shield, passenger, golden pin and coins', () => {
   const a = make(Archery, 2, 1, 2); until(a, 'shoot'); a.swing('p0', { kind: 'under', power: 0.5 }); assert.equal(a.players[0].fire, true); const T = a.players[0].targets[0]; a.windBase = a.wind = 0; a.angles = p => ({ yaw: 0, pitch: Math.atan2(T.y - 1.62 - a.dropAt(a.now.d), a.now.d) }); a.tap('p0'); run(a, 1); a.tap('p0'); const hit = run(a, 1.5).find(e => e.type === 'arrow' && e.id === 'p0'); assert.equal(hit.n, hit.base * 2); assert.equal(a.players[0].agni, 0);
   const r = make(Rickshaw, 2, 5, 2); until(r, 'race'); r.things = []; const [p, q] = r.players; Object.assign(q, { s: p.s + 12, d: p.d, shield: 5 }); p.item = 'chappal'; r.swing('p0', { kind: 'over', power: 0.8 }); assert.ok(run(r, 2).some(e => e.type === 'shielded')); assert.equal(q.spin, 0);
   p.fare = { to: p.s + 5, d: p.d }; p.nitro = 0; assert.ok(run(r, 3).some(e => e.type === 'paid')); assert.ok(p.nitro > 0.5);

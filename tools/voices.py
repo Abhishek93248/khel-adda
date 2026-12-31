@@ -1,6 +1,6 @@
 """Records public/voice/*.mp3 from public/lines.js. Only needed after changing the spoken lines.
 
-Usage: python tools/voices.py <kokoro-multi-lang-v1_0 folder> [clip name prefix]
+Usage: python tools/voices.py <kokoro-multi-lang-v1_0 folder> [clip name prefixes]
 Needs: pip install sherpa-onnx numpy soundfile, plus node and ffmpeg. The Kokoro model (Apache 2.0) comes from the
 sherpa-onnx releases page. The lines are written as sounds, so no Hindi text analysis is needed.
 """
@@ -8,7 +8,7 @@ import json, os, re, subprocess, sys, tempfile
 import numpy as np, sherpa_onnx, soundfile as sf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-model, only = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ''
+model, only = sys.argv[1], tuple(sys.argv[2:]) or ('',)  # clips whose names start with one of these
 clips = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', "import { CLIPS } from './public/lines.js'; process.stdout.write(JSON.stringify(CLIPS))"], cwd=ROOT))
 
 VOWELS = {'aa': 'aː', 'ai': 'ɛː', 'au': 'ɔː', 'ii': 'iː', 'uu': 'uː', 'a': 'ə', 'i': 'ɪ', 'u': 'ʊ', 'e': 'eː', 'o': 'oː'}

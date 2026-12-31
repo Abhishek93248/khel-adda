@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { V, canvasTexture } from '/mesh.js';
 import { POWERS, has } from '/power.js';
-import { SKY } from '/kite.js';
 
 const icons = {};
 const icon = kind => icons[kind] ??= canvasTexture(128, 128, c => { c.fillStyle = POWERS[kind].color; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.beginPath(); c.arc(64, 64, 58, 0, 7); c.stroke(); c.translate(22, 22); c.scale(3.5, 3.5); c.fillStyle = '#10201c'; c.fill(new Path2D(POWERS[kind].icon)); });
@@ -27,11 +26,11 @@ export class Auras {
     for (const [id, a] of actors) {
       const p = a.p, any = !demo && p.fx && Object.values(p.fx).some(t => t > m.t) && !p.out && a.root.visible, seen = !(any && has(m, p, 'ghost')); if (a.seen !== seen) { a.seen = seen; a.human.fade(seen ? 1 : 0.22); }
       let o = this.sets.get(id); if (!any && !o) continue; if (!o) this.sets.set(id, o = this.make()); o.g.visible = any; if (!any) continue;
-      const on = k => has(m, p, k), sky = !!p.kite, k = p.vehicle ? 1.9 : sky ? 1.35 : 1, w = a.root.position; if (sky) o.g.position.set(p.kite.x, p.kite.y - 0.95 * k, SKY.z); else o.g.position.set(w.x, Math.max(w.y, p.y), w.z); if (sky && p.back !== null) { o.g.visible = false; continue; } o.g.scale.setScalar(k);
-      const mid = p.vehicle ? 0.45 : 0.95, left = p.fx.shield - m.t; o.shield.visible = on('shield') && (left > 2 || Math.sin(now * 18) > -0.3); o.shield.position.y = mid; o.shield.scale.set(0.74, 1.08, 0.74).multiplyScalar((p.vehicle || sky ? 1.2 : 1) + Math.sin(now * 4) * 0.02);
+      const on = k => has(m, p, k), k = p.vehicle ? 1.9 : 1, w = a.root.position; o.g.position.set(w.x, Math.max(w.y, p.y), w.z); o.g.scale.setScalar(k);
+      const mid = p.vehicle ? 0.45 : 0.95, left = p.fx.shield - m.t; o.shield.visible = on('shield') && (left > 2 || Math.sin(now * 18) > -0.3); o.shield.position.y = mid; o.shield.scale.set(0.74, 1.08, 0.74).multiplyScalar((p.vehicle ? 1.2 : 1) + Math.sin(now * 4) * 0.02);
       o.ice.visible = on('freeze'); o.ice.position.y = mid; o.ice.scale.set(0.62, 1.02, 0.62); o.stars.visible = on('confuse'); o.stars.position.y = p.vehicle ? 1.1 : 1.92; o.stars.rotation.y = now * 6;
       const hot = on('super'); o.fire.visible = o.fire2.visible = hot; if (hot) { o.fire.position.y = 0.2 + (now * 1.3 % 1) * 1.5; o.fire2.position.y = 0.2 + ((now * 1.3 + 0.5) % 1) * 1.5; for (const f of [o.fire, o.fire2]) { f.rotation.x = Math.PI / 2; f.scale.setScalar(1 - (f.position.y - 0.2) * 0.25); } }
-      o.fast.visible = on('speed') && !sky; o.fast.position.y = 0.04; o.fast.scale.setScalar(0.8 + (now * 2 % 1) * 0.7); o.fast.material.opacity = 0.75 * (1 - now * 2 % 1);
+      o.fast.visible = on('speed'); o.fast.position.y = 0.04; o.fast.scale.setScalar(0.8 + (now * 2 % 1) * 0.7); o.fast.material.opacity = 0.75 * (1 - now * 2 % 1);
       let n = 0; for (const [q, s] of Object.entries(o.tag)) { s.visible = on(q); if (s.visible) s.position.set((n++ - 0.5) * 0.28 + 0.14, p.vehicle ? 1.5 : 2.42, 0); }
     }
   }

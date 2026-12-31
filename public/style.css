@@ -67,7 +67,7 @@ button:disabled { opacity: .45; cursor: default; }
 #shout { position: absolute; top: max(18%, 150px); width: 100%; }
 #meme { width: max-content; max-width: 92%; margin: 12px auto 0; display: flex; align-items: center; gap: 14px; visibility: hidden; --r: 0deg; } #meme b { font-size: clamp(44px, 5vw, 78px); line-height: 1; filter: drop-shadow(0 4px 6px #0008); }
 /* where the action is high up, the joke goes below it */
-body:is([data-game=archery], [data-game=brawl], [data-game=kites], [data-game=golf]) #meme { position: fixed; left: 0; right: 0; bottom: 12%; margin: 0 auto; } body[data-game=kites] #meme { bottom: 25%; }
+body:is([data-game=archery], [data-game=fruit], [data-game=rope], [data-game=golf]) #meme { position: fixed; left: 0; right: 0; bottom: 12%; margin: 0 auto; } body[data-game=fruit] #meme { bottom: 21%; }
 #hud::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, #0000 58%, #0a0f1e4d 100%); } /* darker corners draw the eye to the middle */
 #meme em { display: block; width: max-content; margin: 0 0 -5px 10px; padding: 1px 12px 7px; border-radius: 8px 8px 0 0; background: var(--who); color: #fff; font-style: normal; font-weight: 700; font-size: clamp(16px, 1.5vw, 24px); }
 #meme span { display: block; position: relative; padding: 6px 18px 9px; background: #fff; color: #111; border-radius: 4px 16px 16px 16px; font-size: clamp(22px, 2.4vw, 38px); font-weight: 800; line-height: 1.08; box-shadow: 0 5px 0 var(--yellow); }

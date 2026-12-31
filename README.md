@@ -1,8 +1,8 @@
 # Khel Adda
 
 Eleven 3D sports and party games for 1 to 4 people around one big screen. Everyone scans a QR code and their phone
-becomes the racket, bow, club, pillow or steering wheel: badminton, table tennis, tennis, beach volleyball, archery,
-an auto-rickshaw race, gully golf, ten-pin bowling, Takiya Fight (pillow brawl), Patang Baazi (kite fight) and free kicks.
+becomes the racket, bow, club, sword, rope or steering wheel: badminton, table tennis, tennis, beach volleyball, archery,
+an auto-rickshaw race, gully golf, ten-pin bowling, Phal Katta (fruit slicing), Rassa Kashi (tug of war) and free kicks.
 
 ## Run it
 
@@ -70,9 +70,12 @@ In the racket sports your player runs to the ball by itself. You choose when and
 |---|---|---|---|
 | **Badminton** | Hard = smash (in the air or very hard = jump smash), medium = half smash or clear, gentle = drop | Drive or push, block against a smash | Hard = lift, gentle = net shot |
 | **Table tennis** | Hard = smash, medium = chop, gentle = drop shot | Drive, block against a smash | Topspin loop, very hard = lob |
-| **Tennis** | Hard on a high ball = smash, medium = slice, gentle = drop shot | Topspin or flat drive | Topspin drive, very hard = lob |
-| **Beach volley** | Second touch: hard = spike, medium = roll shot, gentle = tip | Same as down | Pass it up |
+| **Tennis** | Hard on a high ball = smash, medium = slice, gentle = drop shot | Topspin or flat drive, at the net a volley | Topspin drive, harder = topspin lob, very hard = lob |
+| **Beach volley** | Third touch: very hard = power spike, hard = line or cross spike, medium = roll shot, gentle = tip. Hard on the second touch near the net = dump | Cut shot or poke | Pass, set, or a high rainbow shot over the block |
 | **Free kicks, in goal** | Dive low | Dive at chest height | Dive high |
+
+In the racket sports every shot has a **backhand**: take the phone across to your left and swing out to the right. Your player also picks
+the backhand by themselves when the ball comes to that side.
 
 - **Free kicks** point to aim, hold the screen for power, let go to shoot, tilt your wrist to curl. Red dots mean the
   wall is in the way: go round it, or over it.
@@ -89,12 +92,11 @@ In the racket sports your player runs to the ball by itself. You choose when and
 - **Gully golf** point to aim, swing up to putt; harder goes further. Everyone putts at once and balls can knock each other.
   Tap to use a gift: rocket, ghost ball, magnet or a flying chappal for someone else's ball.
   Coins are a point each, arrows on the grass are slopes, pale tiles are slippery, and railway gates open and close. The holes change every match.
-- **Takiya Fight** tilt to walk, swing to hit, tap to dodge, hold the phone upright (or keep a finger down) to guard and charge. The more you are hit, the further you fly. The roof shrinks;
-  the last one standing wins the round. Three hits in a row charge a Chakri, a tap just before a hit stuns the attacker,
-  and each round brings its own trouble: wind, a charging bull or rain. Run when the pressure cooker whistles.
-- **Patang Baazi** point to fly the kite, cross a rival's string and swing hard to cut it, tap to dive away.
-  Glass makes your string cut faster, the storm cloud strikes whoever stays in it, the eagle hunts the leader (swing at it), and the
-  last 20 seconds count double.
+- **Phal Katta** the phone is the sword and the swing is the cut: sideways through a row, down or up through a stack, and never
+  through a bomb. Coconuts need one hard swing. A full juice meter plus a tap brings the Juice Toofan (raining fruit, double points), a red chilli
+  throws a tomato at the leader, the golden Hapus mango is worth 10, and every round ends with chopping a giant tarbooz.
+- **Rassa Kashi** swing when the ring closes on the drum beat to pull; four perfect pulls make a Haisha. Do not pull on a red hand. Hold
+  to dig in and rest, tap quickly to let the rope go slack so that whoever pulls falls over. Last one out of the mud wins the round.
 - **Beach volley** tap as they jump to spike and your player blocks at the net. The wind moves high balls.
 - **Free kicks** from the second round a goal through a yellow ring counts twice, later there is wind, and after a loose save the first tap wins the ball.
 - **Racket sports** 2 players singles, 4 doubles, 3 is two against one ("Play again" rotates who is solo).
@@ -127,19 +129,21 @@ Hold on tight, and leave space around you.
     public/polish.js   light, skies, lamps, dust and sparks
     public/sim.js      racket sports and volleyball: rules, flight, computer players (LEVELS, COURTS)
     public/solo.js     what the free-for-all games share, and free kicks
-    public/bowling.js, race.js, archery.js, golf.js, brawl.js, kite.js   the rules and physics of one game each
+    public/bowling.js, race.js, archery.js, golf.js, fruit.js, rope.js   the rules and physics of one game each
     public/learn.js    tutorial steps and how each one is checked (gesture.* draws the animated phone)
     public/motion.js   phone sensors to racket pose and swings
     public/play.*      phone page
     public/display.js  big-screen lobby and match flow
     public/scene.js    cameras, balls, effects
-    public/arenas.js   venues and crowd
+    public/arenas.js   venues
+    public/venues.js   the four rally courts: hall, club room, tennis court, beach
+    public/court.js    painted floors with wear and reflections
     public/power.js    power-ups and abilities, aura.js shows them
     public/style.js    emotes and outfits
     public/surface.js  pictures of materials for the venues
     public/art/        pictures of the games and characters for the lobby, taken in the game itself
-    public/crowd.js    spectators, moved by the graphics card
-    public/kit.js      pins, rickshaws, cows, kites, golf holes, targets, aiming marks
+    public/kit.js      pins, rickshaws, cows, golf holes, targets, aiming marks
+    public/mela.js     fruit, bombs, sword trails, the rope and the mud
     public/human.js    the characters, each a single skinned mesh
     public/mesh.js     geometry helpers that keep draw calls low
     public/audio.js    synthesised sounds and the dhol band

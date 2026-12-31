@@ -64,22 +64,21 @@ export const LINES = {
   gate: L('🚂', 'boom', 'c|Phaatak band hai! Intezaar karo!|phaaTak band hai! intazaar karo!', 't|Train aa rahi hai, ruk ja!|Tren aa rahii hai, ruk jaa!'),
   clack: L('😈', 'boom', 'p|Uski ball ko uda diya! Dosti khatam!|uskii baal ko uRaa diyaa! dostii khatam!', 'c|Dosti gayi tel lene!|dostii gayii tel lene!'),
   picked: L('🏳️', 'sad', 'm|Bas kar, ghar chal!|bas kar, ghar chal!', 't|Rehne de beta, tere bas ki nahi!|rahne de beTaa, tere bas kii nahiiM!'),
-  // pillow fight
-  fell: L('🪂', 'boom', 'c|Ticket kat gaya! Tata! Bye bye!|TikaT kaT gayaa! TaaTaa! baay baay!', 't|Neeche chai mil rahi hai, pee lena!|niiche chaay mil rahii hai, pii lenaa!', 'p|Hawa mein udta jaaye!|havaa meM uRtaa jaae!', 'm|Khana khaya karo, udd gaye!|khaanaa khaayaa karo, uR gae!'),
-  slip: L('🍌', 'sad', 'c|Kele ne game kar diya!|kele ne gem kar diyaa!', 'k|Phisal gaya, phisal gaya!|phisal gayaa, phisal gayaa!'),
-  last1: L('👑', 'airhorn', 'c|Mohalle ka naya don!|mohalle kaa nayaa Daan!', 't|Akela sab pe bhaari!|akelaa sab pe bhaarii!'),
-  big: L('💫', 'boom', 'c|Dhishoom! Taare dikh gaye!|Dhishuum! taare dikh gae!', 'm|Takiya phaad diya! Rui kaun bharega?|takiyaa phaaR diyaa! ruii kaun bharegaa?', 'p|Mummy ko bula lo!|mammii ko bulaa lo!'),
-  combo: L('🌪️', 'airhorn', 'c|Combo! Chakri ban gaya!|kaambo! chakrii ban gayaa!', 'k|Super whack! Zor se!|supar vaik! zor se!'),
-  parry: L('🥷', 'boom', 'c|Kya chakma diya!|kyaa chakmaa diyaa!', 'p|Matrix dekh ke aaya hai!|meTriks dekh ke aayaa hai!'),
-  bull2: L('🐂', 'moo', 't|Saand aa gaya! Bhaago!|saaMD aa gayaa! bhaago!', 'c|Saand ne sabko uda diya!|saaMD ne sabko uRaa diyaa!'),
-  cooker: L('💥', 'boom', 'm|Cooker phat gaya! Meri daal!|kukar phaT gayaa! merii daal!', 'c|Teen seeti aur dhamaaka!|tiin siiTii aur dhamaakaa!'),
-  // kites
-  kati: L('🪁', 'airhorn', 'c|Kaat daala! Kati patang!|kaaT Daalaa! kaTii patang!', 't|Lapet le chhore, lapet!|lapeT le chhore, lapeT!', 'p|Kati, kati, kati!|kaTii, kaTii, kaTii!'),
-  loot: L('🏃', '', 'k|Patang loot li! Free ka maal!|patang luuT lii! frii kaa maal!'),
-  crow: L('🐦‍⬛', 'sad', 'p|Kauwa bhi against hai!|kauvaa bhii agensT hai!', 'c|Kauwe ne dhaaga kha liya!|kauve ne dhaagaa khaa liyaa!'),
-  eagle: L('🦅', 'boom', 't|Cheel aa gayi! Neeche la!|chiil aa gayii! niiche laa!', 'c|Cheel ne patang chheen li!|chiil ne patang chhiin lii!'),
-  zap: L('⛈️', 'boom', 'm|Bijli mein patang kaun udaata hai?|bijlii meM patang kaun uRaataa hai?', 'c|Zor ka jhatka laga!|zor kaa jhaTkaa lagaa!'),
-  double: L('⏰', 'airhorn', 'c|Aakhri bees second! Sab kuch double!|aakhrii biis sekanD! sab kuchh Dabal!'),
+  // fruit market
+  juicy: L('🍉', 'airhorn', 'c|Ek hi vaar mein teen!|ek hii vaar meM tiin!', 'p|Fruit salad ban gaya, boss!|fruuT salaad ban gayaa, baas!', 't|Chhore ke haath mein jaadu hai!|chhore ke haath meM jaaduu hai!', 'k|Mujhe bhi khilao na!|mujhe bhii khilaao naa!'),
+  sutli: L('💣', 'boom', 'c|Sutli bomb! Dhadaam!|sutlii bam! dhaRaam!', 'm|Bomb ko kaun kaat-ta hai, beta?|bam ko kaun kaaTtaa hai, beTaa?', 'p|Aankhein kholo, woh fruit nahi tha!|aaMkheM kholo, vo fruuT nahiiM thaa!', 't|Diwali abhi door hai, chhore!|divaalii abhii duur hai, chhore!'),
+  hapus: L('🥭', 'airhorn', 'c|Hapus aam! Sone ke bhaav ka!|haapus aam! sone ke bhaav kaa!', 't|Yeh aam nahi, khaas hai!|ye aam nahiiM, khaas hai!'),
+  toofan: L('🌪️', 'airhorn', 'c|Juice ka toofan aa gaya!|juus kaa tuufaan aa gayaa!', 'k|Fruit ki baarish! Fruit ki baarish!|fruuT kii baarish! fruuT kii baarish!'),
+  tomato: L('🍅', 'sad', 'c|Tamatar seedha muh pe!|TamaaTar siidhaa muMh pe!', 'm|Tamatar itne mehenge, aur tum phenk rahe ho!|TamaaTar itne mahange, aur tum pheMk rahe ho!', 'p|Free ka face pack!|frii kaa fes paik!'),
+  tarbooz: L('💥', 'boom', 'c|Tarbooz ka the end!|tarbuuz kaa di enD!', 'm|Saara farsh laal kar diya!|saaraa farsh laal kar diyaa!', 't|Isko bolte hain dum!|isko bolte haiM dam!'),
+  nariyal: L('🥥', '', 'p|Nariyal hai, makkhan nahi! Zor se!|naariyal hai, makkhan nahiiM! zor se!', 't|Itne mein toh chhilka bhi na utre!|itne meM to chhilkaa bhii naa utre!'),
+  // tug of war
+  haisha: L('💪', 'airhorn', 'c|Zor laga ke, haisha!|zor lagaa ke, haishaa!', 't|Yeh hai desi ghee ki taakat!|ye hai desii ghii kii taakat!', 'k|Bhaiya ne bhains uthayi hai kya?|bhaiyaa ne bhaiMs uThaayii hai kyaa?'),
+  mud: L('🐷', 'sad', 'c|Chhapaak! Seedha keechad mein!|chhapaak! siidhaa kiichaR meM!', 'm|Naye kapde the! Naye!|nae kapRe the! nae!', 'p|Free ka mud bath, enjoy!|frii kaa maD baath, enjauy!', 't|Bhains bhi itna nahi loti!|bhaiMs bhii itnaa nahiiM loTtii!'),
+  ruko: L('✋', 'sad', 'c|Ruko! Zara sabar karo!|ruko! zaraa sabar karo!', 'm|Bola tha na, ruk ja!|bolaa thaa naa, ruk jaa!', 'p|Laal ka matlab ruko hota hai!|laal kaa matlab ruko hotaa hai!'),
+  dhokha: L('😏', 'boom', 'c|Dheel de di! Dhokha ho gaya!|Dhiil de dii! dhokhaa ho gayaa!', 'p|Rassi chhodi, dosti todi!|rassii chhoRii, dostii toRii!', 't|Chaalaaki seekh le isse!|chaalaakii siikh le isse!'),
+  gaay: L('🐮', 'moo', 'c|Gaay mata bhi khelne aa gayi!|gaay maataa bhii khelne aa gayii!', 't|Ab aayega asli maza!|ab aaegaa aslii mazaa!'),
+  pehelwan: L('🏋️', 'airhorn', 'c|Gaon ka naya pehelwan!|gaaMv kaa nayaa pahalvaan!', 't|Akela sab pe bhaari!|akelaa sab pe bhaarii!', 'k|Bhaiya, autograph!|bhaiyaa, auTograaf!'),
   // trolling whoever deserves it
   streak: L('🤡', 'sad', 'm|Teesri baar! Phone wapas de do!|tiisrii baar! fon vaapas de do!', 'p|Tutorial dobara dekh lo, please!|TyuuToriyal dobaaraa dekh lo, pliiz!', 't|Rehne de chhore, ludo khel le!|rahne de chhore, luuDo khel le!', 'c|Record ban raha hai! Haarne ka!|rikaarD ban rahaa hai! haarne kaa!', 'k|Main khel ke dikhaun?|maiM khel ke dikhaauuM?'),
   hot: L('🥶', 'airhorn', 'c|Yeh ruk nahi raha! Lagataar!|ye ruk nahiiM rahaa! lagaataar!', 'p|Aaj toh form mein ho!|aaj to faarm meM ho!', 't|Isko koi roko, bhai!|isko koii roko, bhaaii!'),
@@ -93,14 +92,14 @@ export const LINES = {
 };
 /** Tutorial steps, spoken by the commentator. The key is the step's `say`. */
 export const TEACH = {
-  aimswing: 'jidhar maarnaa hai, usii taraf fon ghumaao.', smash: 'fon ko uupar se niiche, zor se laao!', timing: 'jab baRaa gholaa chhoTe se mile, tab maaro.', lift: 'niiche se uupar kii taraf ghumaao.', table: 'halke haath se, saaiD se saaiD.',
+  aimswing: 'jidhar maarnaa hai, usii taraf fon ghumaao.', smash: 'fon ko uupar se niiche, zor se laao!', backhand: 'fon ko baaeM taraf le jaao, phir daaeM taraf ghumaao. yah hai baikhaiND!', timing: 'jab baRaa gholaa chhoTe se mile, tab maaro.', lift: 'niiche se uupar kii taraf ghumaao.', table: 'halke haath se, saaiD se saaiD.',
   pass: 'pahle niiche se uupar, dost ko paas do.', spike: 'ab uupar se niiche, zor se smaish!', block: 'jab saamne vaalaa maare, tab skriin dabaao aur diivaar banaao.',
   point: 'fon ko skriin kii taraf karo, aur nishaanaa lagaao.', draw: 'ek baar dabaao, kamaan khiMchegii. phir dabaao, tiir chhuuTegaa.', agni: 'tiir khiiMchne se pahle fon jhaTko, aur agni baaN chalaao.', wind: 'havaa ko dekho, aur ulTii taraf nishaanaa lagaao.',
   steer: 'fon ko sTiyaring kii tarah, daaeM baaeM jhukaao.', nitro: 'skriin dabaao, aur gaaRii bhagaao!', shove: 'saaiD meM fon ghumaao, aur dhakkaa do.', throw: 'niiche kii taraf jhaTko, aur saamaan pheMko.',
   putt: 'dhiire ghumaao to paas, zor se ghumaao to duur.', gift: 'gifT mile, to skriin dabaao.', bowl: 'niiche se uupar ghumaao, aur baal chhoRo.', curve: 'baal chalte samay fon jhukaao, baal muRegii.', ballpick: 'skriin dabaao, aur baal badlo.',
-  walk: 'fon jhukaao, usii taraf chaloge.', whack: 'fon ghumaao, aur takiyaa maaro!', dodge: 'Thiik samay pe skriin dabaao, aur bach niklo.', fly: 'jidhar fon, udhar patang.', yank: 'Dor milte hii, zor se jhaTkaa do!', dive: 'skriin dabaao, patang tezii se bhaagegii.',
+  sideways: 'phal ek laain meM ho, to saaiD se kaaTo!', downcut: 'uupar niiche ho, to siidhaa uupar se niiche kaaTo!', bombs: 'bam se bachke! naariyal ho, to zor se maaro.', toofan: 'juus bhar jaae, to skriin dabaao. phaloM kii baarish hogii!',
+  heave: 'Dhol bajte hii, fon apnii taraf khiiMcho!', digin: 'unglii dabaake rakho, pair jam jaaeMge, aur taakat vaapas aaegii.', ruko: 'laal haath dikhe, to ruk jaao!', letgo: 'jaldii se dabaake chhoRo, rassii Dhiilii hogii, aur saamne vaalaa giregaa!',
   ability: 'baar bhar jaae, to skriin dabaao, aur kamaal dikhaao!', trick: 'unglii skriin pe rakhke ghumaao, aur saamne vaale ko ulluu banaao!',
-  guard: 'skriin dabaake rakho, takiyaa Dhaal banegaa. phuul jaae, to zor se maaro!', dheel: 'niiche jhaTko, aur Dhiil do. Dor kaTegii nahiiM!', reel: 'dabaake rakho, patang uupar bhaagegii.',
   power: 'skriin dabaake rakho, taakat bharegii. phir chhoRo.', curl: 'fon Terhaa karo, to baal muRegii.', dive2: 'gol meM ho to, baal kii taraf fon ghumaao, aur kuud jaao.',
 };
 /** Every spoken clip: [file name, speaker, sounds]. */

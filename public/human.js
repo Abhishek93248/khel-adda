@@ -48,10 +48,26 @@ function dress(who, look, { color, trim, number, name, size }) {
   t.flipY = false; return t;
 }
 function bodyMaterial(map, folds) {
-  const m = new THREE.MeshLambertMaterial({ map, normalMap: folds, normalScale: new THREE.Vector2(0.9, 0.9), side: THREE.DoubleSide, alphaTest: 0.35 });
+  const m = new THREE.MeshLambertMaterial({ map, normalMap: folds, normalScale: new THREE.Vector2(1.5, 1.5), side: THREE.DoubleSide, alphaTest: 0.35 });
   // Skin and cloth: light wraps softly round the edges, and a cool sky light picks the player out from the background.
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float rim = 1.0 - max(0.0, dot(normalize(normal), normalize(vViewPosition))); outgoingLight += diffuseColor.rgb * (0.05 + rim * rim * 0.28) + vec3(0.02, 0.025, 0.035) * rim * rim * rim;\n#include <opaque_fragment>'); };
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  vec2 crease = texture2D(normalMap, vNormalMapUv).xy * 2.0 - 1.0; float below = 0.5 - 0.5 * dot(normal, viewMatrix[1].xyz); // folds and undersides sit in their own shade
+  diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.08)) * (1.0 - min(0.5, dot(crease, crease) * 1.5)) * (1.0 - 0.3 * below * below);`)
+    .replace('#include <opaque_fragment>', `vec3 seen = normalize(vViewPosition); float rim = 1.0 - max(0.0, dot(normalize(normal), seen)), skin = smoothstep(0.08, 0.3, diffuseColor.r - diffuseColor.b) * smoothstep(0.02, 0.12, diffuseColor.g - diffuseColor.b * 0.9);
+  outgoingLight += diffuseColor.rgb * (0.03 + rim * rim * 0.16) + vec3(0.02, 0.025, 0.03) * rim * rim * rim;
+  #if NUM_DIR_LIGHTS > 0
+    vec3 sunny = directionalLights[0].direction; float lit = dot(normal, sunny); outgoingLight += skin * (diffuseColor.rgb * vec3(0.5, 0.16, 0.08) * smoothstep(-0.35, 0.1, lit) * smoothstep(0.5, 0.05, lit) + vec3(0.09) * pow(max(0.0, dot(normalize(normal), normalize(sunny + seen))), 22.0)); // light seeps through skin at the edge of a shadow, and it is a little damp
+  #endif
+#include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'person'; return m;
+}
+
+/** The same person upside down under a polished floor: faint, and gone above the knees or so. */
+function mirrorMaterial(map, power) {
+  const m = new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false });
+  m.onBeforeCompile = s => { s.uniforms.power = { value: power }; s.vertexShader = 'varying float high;\n' + s.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = modelMatrix * vec4(transformed, 1.0); high = mvPosition.y; mvPosition.y = -high; mvPosition = viewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;'); s.fragmentShader = 'varying float high; uniform float power;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb *= 0.5; gl_FragColor.a = power * exp(-max(high, 0.0) * 1.7);'); };
+  m.customProgramCacheKey = () => 'mirrored'; return m;
 }
 
 /* ---------- things in hand ---------- */
@@ -60,14 +76,13 @@ export function makeProp(kind, color) {
   const g = new THREE.Group(); g.reach = 0;
   const add = (geo, m, y = 0) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; g.add(o); return o; };
   const std = (c, r = 0.45, metalness = 0) => new THREE.MeshLambertMaterial({ color: c });
-  if (kind === 'badminton' || kind === 'tennis') {
-    const t = kind === 'tennis', w = t ? 0.125 : 0.105, h = t ? 1.28 : 1.24, r = t ? 0.0115 : 0.006, mid = t ? 0.45 : 0.53;
-    add(new THREE.CylinderGeometry(t ? 0.017 : 0.0135, t ? 0.02 : 0.0155, 0.2, 14), std('#22262b', 0.9), 0);
-    if (t) for (const s of [-1, 1]) { const a = add(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 8), std(color, 0.3), 0.19); a.position.x = s * 0.032; a.rotation.z = -s * 0.32; }
-    else add(new THREE.CylinderGeometry(0.0042, 0.0042, 0.3, 6), std('#dfe6ea', 0.25, 0.4), 0.25);
-    add(new THREE.TorusGeometry(w, r, 6, 28), std(color, 0.25, 0.15), mid).scale.y = h;
-    const strings = canvasTexture(256, 256, (c, W) => { c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 2; for (let i = 3; i < W; i += t ? 16 : 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, W); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); } });
-    const f = add(new THREE.CircleGeometry(w, 32), new THREE.MeshBasicMaterial({ map: strings, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.75 }), mid); f.scale.y = h; f.castShadow = false;
+  if (kind === 'badminton' || kind === 'tennis') { // a dark frame with a flash of the player's colour, taped grip, real strings
+    const t = kind === 'tennis', w = t ? 0.122 : 0.1, h = t ? 1.27 : 1.24, mid = t ? 0.45 : 0.53, gloss = c => new THREE.MeshPhongMaterial({ color: c, shininess: 90, specular: '#8a8f94' }), dark = '#1b1e22';
+    for (let i = 0; i < 9; i++) { const r = (t ? 0.0165 : 0.0128) + (i % 2) * 0.0007 + (i === 0 ? 0.002 : 0); add(new THREE.CylinderGeometry(r, r, 0.0225, 12), std(i === 8 ? color : '#e9e8e1'), -0.08 + i * 0.0222); }
+    if (t) for (const s of [-1, 1]) { const a = add(new THREE.CylinderGeometry(0.009, 0.0085, 0.2, 8), gloss(dark), 0.205); a.position.x = s * 0.031; a.rotation.z = -s * 0.31; } else { add(new THREE.CylinderGeometry(0.0062, 0.01, 0.05, 10), gloss(dark), 0.135); add(new THREE.CylinderGeometry(0.0036, 0.0042, 0.27, 8), gloss('#c9cfd3'), 0.28); }
+    for (let i = 0; i < 6; i++) { const a = add(new THREE.TorusGeometry(w, t ? 0.0095 : 0.0052, 7, 9, Math.PI / 3 + 0.01), gloss(i % 3 === 1 ? color : dark), mid); a.rotation.z = i * Math.PI / 3; a.updateMatrix(); a.geometry.applyMatrix4(new THREE.Matrix4().makeRotationZ(i * Math.PI / 3)); a.rotation.z = 0; a.scale.set(1, h, t ? 1.35 : 1); }
+    const strings = canvasTexture(256, 256, (c, W) => { c.strokeStyle = t ? 'rgba(236,232,206,1)' : 'rgba(250,250,250,1)'; c.lineWidth = t ? 2.2 : 1.6; for (let i = 6; i < W; i += t ? 15 : 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, W); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); } });
+    const f = add(new THREE.CircleGeometry(w, 32), new THREE.MeshBasicMaterial({ map: strings, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.8 }), mid); f.scale.y = h; f.castShadow = false;
     g.reach = mid;
   } else if (kind === 'paddle') {
     add(new THREE.CylinderGeometry(0.013, 0.015, 0.1, 12), std('#c99a5c', 0.6), 0.01);
@@ -76,9 +91,9 @@ export function makeProp(kind, color) {
   } else if (kind === 'putter') {
     add(new THREE.CylinderGeometry(0.014, 0.012, 0.26, 10), std('#22262b'), 0.02); add(new THREE.CylinderGeometry(0.006, 0.006, 0.66, 8), std('#cfd6da'), 0.45);
     const h = add(new THREE.BoxGeometry(0.035, 0.045, 0.14), std(color), 0.79); h.position.x = 0.0; g.reach = 0.8;
-  } else if (kind === 'pillow') { // a puffy cushion with piping, held by one corner seam
-    const p = new THREE.SphereGeometry(1, 18, 12), at = p.attributes.position; for (let i = 0; i < at.count; i++) { const f = v => Math.sign(v) * Math.abs(v) ** 0.42, x = f(at.getX(i)), y = f(at.getY(i)), z = at.getZ(i); at.setXYZ(i, x * 0.21, y * 0.29, z * 0.105 * (1 - 0.35 * Math.max(Math.abs(x), Math.abs(y)) ** 6)); } p.computeVertexNormals();
-    add(p, std('#fff7ea'), 0.36); for (const y of [0.2, 0.36, 0.52]) add(new THREE.BoxGeometry(0.37, 0.035, 0.205), std(color), y).scale.z = 0.98; add(new THREE.CylinderGeometry(0.03, 0.05, 0.1, 8), std(color), 0.05); g.reach = 0.38;
+  } else if (kind === 'talwar') { // a curved blade with a brass guard and a tassel in the player's colour
+    const b = new THREE.Shape(); b.moveTo(-0.02, 0.1); b.quadraticCurveTo(-0.045, 0.5, 0.075, 0.9); b.quadraticCurveTo(0.075, 0.5, 0.03, 0.1); const blade = add(new THREE.ExtrudeGeometry(b, { depth: 0.006, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.003, bevelSegments: 1, curveSegments: 12 }), new THREE.MeshPhongMaterial({ color: '#dfe8ee', shininess: 140, specular: '#ffffff', emissive: '#4a545c' })); blade.rotation.y = Math.PI / 2; blade.position.x = -0.003;
+    add(new THREE.CylinderGeometry(0.017, 0.019, 0.15, 10), std('#4a2a1a'), 0.01); add(new THREE.BoxGeometry(0.03, 0.022, 0.17), std('#d9a62e'), 0.095); const k = add(new THREE.TorusGeometry(0.062, 0.008, 6, 14, Math.PI), std('#d9a62e'), 0.02); k.rotation.set(0, Math.PI / 2, -Math.PI / 2); add(new THREE.SphereGeometry(0.028, 10, 8), std('#d9a62e'), -0.075); add(new THREE.ConeGeometry(0.028, 0.13, 8), std(color), -0.15); g.reach = 0.55;
   } else if (kind === 'bow') { // limbs along the shaft, the string on the archer's side
     const H = 0.72, curve = t => new THREE.Vector3(0, t * H, 0.02 - 0.2 * t * t + (Math.abs(t) > 0.8 ? (Math.abs(t) - 0.8) * 0.35 : 0)), pts = Array.from({ length: 17 }, (_, i) => curve(i / 8 - 1));
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.013, 6), std('#8a4b22')); add(new THREE.CylinderGeometry(0.02, 0.02, 0.17, 10), std(color)).position.z = 0.02;
@@ -103,7 +118,7 @@ export class Human {
     this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.palm = V();
     const put = who => { if (this.gone) return; this.dim = who.dim;
       this.mesh = new THREE.SkinnedMesh(who.geometry, bodyMaterial(dress(who, look, { color, trim, number, name, size: detail < 0.8 ? 0.5 : 1 }), who.folds)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
-      this.mesh.bind(new THREE.Skeleton(this.bones, who.inverse), new THREE.Matrix4()); this.root.add(this.mesh); };
+      this.mesh.bind(new THREE.Skeleton(this.bones, who.inverse), new THREE.Matrix4()); this.root.add(this.mesh); if (this.shiny) this.mirror(this.shiny); };
     const here = people.get(look.id)?.done; if (here) put(here); else person(look).then(put, () => {});
   }
   /** Things worn: keeper gloves. */
@@ -158,6 +173,11 @@ export class Human {
       const y = L(o.shaft).normalize(), xx = tv().crossVectors(y, L(o.face)); if (xx.lengthSq() < 1e-4) xx.set(1, 0, 0); xx.normalize();
       this.prop.quaternion.setFromRotationMatrix(M4.makeBasis(xx, y, tv().crossVectors(xx, y))); this.prop.position.copy(this.palm);
     }
+  }
+  /** Shows the person in the floor. */
+  mirror(power) {
+    this.shiny = power; if (this.double) this.double.visible = !!power; if (!power || !this.mesh || this.double) return;
+    const o = this.double = new THREE.SkinnedMesh(this.mesh.geometry, mirrorMaterial(this.mesh.material.map, power)); o.bind(this.mesh.skeleton, new THREE.Matrix4()); o.frustumCulled = false; o.renderOrder = -1.4; this.root.add(o);
   }
   /** Makes the person see-through. */
   fade(v) { this.faded = v; if (this.mesh) { this.mesh.material.transparent = v < 1; this.mesh.material.opacity = v; this.mesh.material.needsUpdate = true; } }

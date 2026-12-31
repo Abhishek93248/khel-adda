@@ -113,17 +113,6 @@ export class Smoother {
   reset() { this.v = null; }
 }
 
-/** Holding the phone upright and still, like a shield. */
-export class GuardPose {
-  constructor() { this.on = false; this.since = null; }
-  /** t in ms, rate in degrees a second, up: how far the top edge points at the ceiling. Returns true or false when it changes, otherwise null. */
-  feed(t, rate, up) {
-    if (this.on) { if (up < 0.6 || rate > 330) { this.on = false; this.since = null; return false; } return null; }
-    if (up < 0.8 || rate > 95) { this.since = null; return null; }
-    this.since ??= t; if (t - this.since < 230) return null; this.on = true; return true;
-  }
-}
-
 /** Learns how this person holds and swings the phone: first held still, then three swings. */
 export class Calibrator {
   constructor(swings = 3) { this.need = swings; this.phase = 'still'; this.share = 0; this.list = []; this.peaks = []; this.peak = 0; this.quiet = true; }

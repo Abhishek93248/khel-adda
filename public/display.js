@@ -267,8 +267,8 @@ function sendStates() {
   }
 }
 const HINTS = {
-  badminton: 'Down = smash or clear. Up = lift or net shot. Sideways = drive. Left or right aims.', table: 'High ball? Swing down hard to smash. Sideways = drive. Up = topspin.',
-  tennis: 'Sideways = groundstroke. Up = topspin lob. Down = slice or smash.', volleyball: 'First swing passes it up. Then swing down hard to spike.',
+  badminton: 'Down = smash, clear or drop. Up = lift or net shot. Sideways = drive. Take the racket to your left for a backhand.', table: 'Down = smash or chop. Sideways = drive or flick. Up = topspin. Take the bat to your left for a backhand.',
+  tennis: 'Sideways = drive. Up = topspin, harder = lob. Down = slice or smash. Take the racket to your left for a backhand.', volleyball: 'Pass, set, then spike: swing down hard, sideways to cut it, gently to tip.',
 };
 function fromPhone(id, m) {
   const p = players.find(p => p.id === id); if (!p) return; if (['swing', 'tap', 'hold'].includes(m.t)) moved[id] = performance.now();
@@ -284,14 +284,14 @@ function fromPhone(id, m) {
   else if (m.t === 'swing') { if (match && !paused && inMatch(id) && !inMatch(id).bot) match.swing(id, m); }
   else if (m.t === 'tap') { if (match && !paused && inMatch(id) && !inMatch(id).bot) match.tap?.(id); }
   else if (m.t === 'hold') { if (match && !paused) match.hold?.(id, !!m.on, !!p.touch); }
-  else if (m.t === 'guard') { if (match && !paused) match.guard?.(id, !!m.on); }
   else if (m.t === 'up') { p.up = !!m.on; readyUp(); }
   else if (m.t === 'aim') { if (match && !paused) match.aim?.(id, +m.x || 0, +m.y || 0, 0, false, true); }
   else if (m.t === 'emote') { const now = performance.now(); if (!Object.hasOwn(EMOTES, m.k) || now - (p.emoted ?? -9e9) < 1500) return; p.emoted = now; share({ t: 'emote', id, k: m.k }); emote(id, m.k); }
   else if (m.t === 'gear') { if (GEAR.some(g => g[0] === m.k)) { p.gear = m.k; refresh(); } }
   else if (m.t === 'look') { if (!match || match.state === 'over') changeLook(p); }
   else if (m.t === 'game') chooseGame(m.id);
-  else if (m.t === 'pose') { if (!fine(m)) return; stage.pose(id, m.s, m.n); if (match && screens.length > 1) poses[id] = [m.s, m.n].map(v => v.map(x => +x.toFixed(3))); if (match?.aim && !paused) { const a = aimFrom(m.s, m.n, gain(m)); match.steers ? match.aim(id, a.steer, a.y, a.steer) : match.aim(id, a.x, a.y, a.roll, a.up); } }
+  else if (m.t === 'pose') { if (!fine(m)) return; stage.pose(id, m.s, m.n); if (match?.c?.back && !paused && !inMatch(id)?.bot && Math.abs(m.s[0]) > 0.55) match.side(id, m.s[0] < 0 ? 'back' : 'fore'); // the racket held out to one side: that side it is
+    if (match && screens.length > 1) poses[id] = [m.s, m.n].map(v => v.map(x => +x.toFixed(3))); if (match?.aim && !paused) { const a = aimFrom(m.s, m.n, gain(m)); match.steers ? match.aim(id, a.steer, a.y, a.steer) : match.aim(id, a.x, a.y, a.roll, a.up); } }
   else if (m.t === 'start' && canStart() && !lesson) { if (!match) open(); else if (match.state === 'over') again(); }
 }
 
@@ -456,8 +456,8 @@ function board() {
 let callTimer, memeTimer;
 function call(text, ms = 1500, color = '') { $('call').textContent = text; $('call').style.color = color ? `color-mix(in srgb, ${color} 62%, white)` : ''; $('call').classList.remove('on'); void $('call').offsetWidth; $('call').classList.add('on'); clearTimeout(callTimer); callTimer = setTimeout(() => $('call').classList.remove('on'), ms); }
 /* Desi commentary: a caption and a recorded voice. The host picks the line, so that everybody hears the same joke. */
-const said = {}, form = {}, told = new Set(), AT_OTHER = new Set(['fell', 'kati', 'chappal', 'shove', 'ram', 'big', 'clack', 'block', 'save', 'peel']);
-const GOOD = new Set(['winner', 'smash', 'ace', 'goal', 'hoop', 'strike', 'spare', 'bull', 'pot', 'birdie', 'hole1', 'kati', 'last1', 'combo', 'block', 'prize']), BAD = new Set(['out', 'net', 'dropped', 'wide', 'wall', 'none', 'gutter', 'missed', 'oops', 'splash', 'scare', 'wallhit', 'cow', 'pothole', 'cone', 'slip', 'bogey']);
+const said = {}, form = {}, told = new Set(), AT_OTHER = new Set(['tomato', 'dhokha', 'chappal', 'shove', 'ram', 'clack', 'block', 'save', 'peel']);
+const GOOD = new Set(['winner', 'smash', 'ace', 'goal', 'hoop', 'strike', 'spare', 'bull', 'pot', 'birdie', 'hole1', 'juicy', 'hapus', 'tarbooz', 'haisha', 'pehelwan', 'block', 'prize']), BAD = new Set(['out', 'net', 'dropped', 'wide', 'wall', 'none', 'gutter', 'missed', 'oops', 'splash', 'scare', 'wallhit', 'cow', 'pothole', 'cone', 'sutli', 'mud', 'ruko', 'bogey']);
 /** key: which moment. who: n did it, m is the other one. */
 function meme(key, who = {}, ms = 2600) {
   if (!hosting) return; const at = AT_OTHER.has(key) ? who.m : who.n, p = players.find(p => p.name === at && !p.bot);
@@ -473,12 +473,12 @@ function showMeme({ key, i, at, color, ms }) {
 }
 /** Only heard, for example in the lobby. */
 function remark(key) { if (!hosting || !LINES[key]) return; const i = Math.floor(Math.random() * LINES[key].lines.length); share({ t: 'remark', k: `${key}-${i}` }); if (voice && !talking()) say(`${key}-${i}`); }
-const VOICES = { badminton: 'smash winner out net dropped ace', table: 'smash winner out net ace dropped', tennis: 'smash winner out net ace dropped', volleyball: 'smash winner out net dropped block', brawl: 'big combo parry slip fell bull2 cooker last1', kites: 'kati loot crow eagle zap', rickshaw: 'cow cart pothole wallhit shove ram chappal peel shield fare paid bus', golf: 'splash bonk gate clack par birdie bogey', archery: 'bull missed pot oops prize agni scare', bowling: 'strike spare none gutter split gold blocked', penalty: 'goal save wide wall post hoop rebound' };
+const VOICES = { badminton: 'smash winner out net dropped ace', table: 'smash winner out net ace dropped', tennis: 'smash winner out net ace dropped', volleyball: 'smash winner out net dropped block', fruit: 'juicy sutli hapus toofan tomato tarbooz nariyal', rope: 'haisha mud ruko dhokha gaay pehelwan', rickshaw: 'cow cart pothole wallhit shove ram chappal peel shield fare paid bus', golf: 'splash bonk gate clack par birdie bogey', archery: 'bull missed pot oops prize agni scare', bowling: 'strike spare none gutter split gold blocked', penalty: 'goal save wide wall post hoop rebound' };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const REASON = { winner: 'Winner!', ace: 'Ace!', out: 'Out', net: 'Into the net', dropped: 'Nobody took it' };
 const KICK = { goal: 'GOAL!', hoop: 'Through the ring! 2 goals', save: 'Saved!', wide: 'Off target', post: 'Off the post!', wall: 'Into the wall!' };
 const PINS = { strike: 'STRIKE!', spare: 'Spare!', none: 'Nothing…', split: 'Split!' };
-const GIFT = { rocket: 'Rocket', ghost: 'Bhoot ball', magnet: 'Magnet', chappal: 'Flying chappal', freeze: 'Freeze', confuse: 'Chakkar', double: 'Double points', life: 'Free shot' }, GRAB = { bigpillow: 'Big pillow!', chappal: 'Chappal! Swing to throw', chai: 'Chai: healed and fast', kela: 'Kela!' }, ITEM = { chappal: ['Chappal!', 'Swing down to throw it.'], kela: ['Banana peel!', 'Swing down to drop it behind you.'], nimbu: ['Nimbu mirchi!', 'Swing down: it blocks the next hit.'], bhopu: ['Mega horn!', 'Swing down when others are near.'] };
+const GIFT = { rocket: 'Rocket', ghost: 'Bhoot ball', magnet: 'Magnet', chappal: 'Flying chappal', freeze: 'Freeze', confuse: 'Chakkar', double: 'Double points', life: 'Free shot' }, ITEM = { chappal: ['Chappal!', 'Swing down to throw it.'], kela: ['Banana peel!', 'Swing down to drop it behind you.'], nimbu: ['Nimbu mirchi!', 'Swing down: it blocks the next hit.'], bhopu: ['Mega horn!', 'Swing down when others are near.'] };
 
 const moved = {}; let trail = [0, 0]; // when each person last did something, and how far behind each side has been
 function onEvent(e) {
@@ -491,7 +491,7 @@ function onEvent(e) {
     case 'ready': { board(); sendStates(); const [, now, more] = (match.note?.() ?? '').match(/^([^,:|]*)[,:|]?\s*(.*)$/); if (!tryout && !intro && now && now !== wiped && !game.rally && !/^Wind/.test(now)) wipe(now.trim(), game.id === 'bowling' ? '' : more); wiped = now; break; }
     case 'swing': sound('swish'); break;
     case 'jump': sound('leap'); break;
-    case 'turn': note(e.id, { k: 'turn', inSec: e.inSec - lag(e.id), text: game.id === 'penalty' ? 'Dive!' : e.attack ? 'Spike!' : e.incoming ? 'Defend!' : e.chance && e.high ? 'Smash!' : 'Swing!', chance: !!e.chance }); break;
+    case 'turn': note(e.id, { k: 'turn', inSec: e.inSec - lag(e.id), text: e.text ?? (game.id === 'penalty' ? 'Dive!' : game.id === 'rope' ? (e.big ? 'Pull hard!' : 'Pull!') : e.attack ? 'Spike!' : game.id === 'volleyball' && !e.incoming ? (e.touch ? 'Set it up!' : 'Pass it!') : e.incoming ? 'Defend!' : e.chance && e.high ? 'Smash!' : e.air ? 'Volley!' : e.hand === 'back' ? 'Backhand!' : 'Swing!'), chance: !!e.chance }); break;
     case 'hit': {
       sound(e.big && game.rally ? 'smash' : game.id === 'badminton' ? 'hit' : { table: 'tick', tennis: 'thock', volleyball: 'thud', penalty: 'thud' }[game.id]);
       $('speed').textContent = `${cap(e.shot)}, ${e.kmh} km/h`;
@@ -517,7 +517,7 @@ function onEvent(e) {
     case 'gold': sound('coin'); call('Golden pin! +5', 1200, '#f6d743'); note(e.id, { k: 'say', title: 'Golden pin! +5', good: true }); if (Math.random() < 0.6) meme('gold', { n: name(e.id) }, 1800); break;
     case 'kick': board(); sound('cheer'); sendStates(); call(e.ring ? KICK.hoop : KICK[e.key], 1700, e.key === 'goal' ? '#f6d743' : ''); meme(e.ring ? 'hoop' : e.again && e.key === 'goal' ? 'rebound' : e.key, { n: name(e.id), m: name(e.keeper) });
       note(e.id, { k: 'say', title: KICK[e.key], good: e.key === 'goal' }); note(e.keeper, { k: 'say', title: e.key === 'save' ? 'You saved it!' : KICK[e.key], good: e.key !== 'goal' }); break;
-    case 'bell': board(); sound('bell'); call({ brawl: 'Fight!', kites: 'Udaao!', golf: 'Go!', archery: 'Shoot!' }[game.id], 900, '#f6d743'); sendStates(); break;
+    case 'bell': board(); sound('bell'); call({ fruit: 'Kaato!', rope: 'Khiincho!', golf: 'Go!', archery: 'Shoot!' }[game.id], 900, '#f6d743'); sendStates(); break;
     case 'beat': sound('tick'); if (e.n <= 5) call(String(e.n), 700, '#f6d743'); break;
     case 'dash': sound('leap'); break;
     case 'throw': sound({ nimbu: 'shield', bhopu: 'airhorn' }[e.what] ?? 'swish'); sendStates(); break;
@@ -566,57 +566,42 @@ function onEvent(e) {
     case 'picked': sendStates(); note(e.id, { k: 'say', title: 'Ball picked up', hint: 'Eight shots is the limit.' }); if (person(e.id)) meme('picked'); break;
     case 'sunk': board(); sound('cup'); sound('cheer'); sendStates(); call(`${name(e.id)}: ${e.strokes === 1 ? 'hole in one!' : { birdie: 'birdie!', par: 'par', bogey: `${e.strokes} shots` }[e.key]}`, 1700, tint(e.id)); note(e.id, { k: 'say', title: 'In the hole!', hint: `${e.n} points`, good: true }); meme(e.key === 'ace' ? 'hole1' : e.key, { n: name(e.id) }); break;
     case 'holed': board(); sendStates(); break;
-    // pillow fight
-    case 'charged': if (game.id === 'kites') { sound('good'); sendStates(); note(e.id, { k: 'say', title: 'Special cut ready!', hint: 'Your next cut goes twice as deep.', good: true, ms: 1300 }); break; }
-      if (game.rally) { if (person(e.id)) sound('good'); sendStates(); note(e.id, { k: 'say', title: `Tap: ${POWERS[e.what].name}!`, hint: POWERS[e.what].hint, good: true, ms: 1200, power: e.what }); break; } sound('good'); sendStates(); note(e.id, { k: 'say', title: 'Chakri ready!', hint: 'Your next swing hits all around you.', good: true, ms: 1200 }); if (person(e.id)) meme('combo', { n: name(e.id) }, 1700); break;
-    case 'chakri': sound('boost'); sendStates(); call('Chakri!', 600, tint(e.id)); break;
-    case 'whistle': sound('steam'); break;
-    case 'ripe': note(e.id, { k: 'say', title: 'Charged! Swing!', hint: 'Sideways spins, down slams, up launches.', good: true, ms: 900 }); break;
-    case 'tired': note(e.id, { k: 'say', title: 'Out of breath', hint: game.rally ? 'No big smashes for a moment. Play soft.' : 'Rest a second: weak swings only.', good: false, ms: 800 }); break;
-    case 'move': sound(e.what === 'leap' ? 'leap' : 'boost'); call({ spin: 'Chakri!', leap: 'Flying smash!', slam: 'Bhookamp!', rocket: 'Rocket uppercut!' }[e.what], 700, tint(e.id)); break;
-    case 'slam': sound('bomb'); break;
-    case 'parry': sound('shield'); sound('boing'); note(e.id, { k: 'say', title: 'Perfect block! Hit back!', hint: 'They are stunned.', good: true, ms: 1000 }); note(e.by, { k: 'say', title: 'Blocked!', good: false, ms: 700 }); if (person(e.id) && Math.random() < 0.6) meme('parry', { n: name(e.id), m: name(e.by) }, 1500); break;
-    case 'guarded': sound('pouf'); note(e.id, { k: 'say', title: 'Guarded', good: true, ms: 400 }); break;
-    case 'broken': sound('big'); note(e.id, { k: 'say', title: 'Guard broken!', good: false, ms: 800 }); break;
-    case 'toy': sound(e.what === 'duck' ? 'boing' : 'pouf'); break;
-    case 'hang': sound('squeak'); sendStates(); note(e.id, { k: 'say', title: 'Hold on! Swing up!', hint: 'Or tap to climb back.', good: false, ms: 1400 }); call(`${name(e.id)} is hanging on!`, 1100, tint(e.id)); break;
-    case 'climb': sound('leap'); sendStates(); note(e.id, { k: 'say', title: 'Back up!', good: true, ms: 600 }); break;
+    case 'charged': if (person(e.id)) sound('good'); sendStates(); if (game.rally) note(e.id, { k: 'say', title: `Tap: ${POWERS[e.what].name}!`, hint: POWERS[e.what].hint, good: true, ms: 1200, power: e.what }); else note(e.id, { k: 'say', title: 'Juice full! Tap!', hint: 'Raining fruit, double points.', good: true, ms: 1300 }); break;
+    case 'tired': note(e.id, { k: 'say', title: 'Out of breath', hint: 'No big smashes for a moment. Play soft.', good: false, ms: 800 }); break;
     case 'saved': sound('good'); sound('cheer'); sendStates(); call('Second chance!', 1100, tint(e.id)); note(e.id, { k: 'say', title: 'Second chance!', good: true, ms: 1000 }); break;
+    // fruit market
+    case 'toss': sound('leap'); break;
+    case 'slice': board(); sound('slice'); if (e.count > 2) sound('squish'); note(e.id, { k: 'hit', shot: `+${e.n}`, quality: 1, big: e.big, word: e.count > 2 ? `${e.count} in one!` : e.sweet ? 'Perfect!' : 'Cut!' }); if (e.count > 2 && person(e.id) && Math.random() < 0.16) meme('juicy', { n: name(e.id) }, 1500); break;
+    case 'whiff': if (person(e.id)) sound('swish'); break;
+    case 'nick': sound('thock'); note(e.id, { k: 'say', title: 'Swing harder!', hint: 'It is tough. Once more!', good: false, ms: 700 }); if (person(e.id) && Math.random() < 0.25) meme('nariyal', { n: name(e.id) }, 1500); break;
+    case 'sutli': board(); sound('bomb'); note(e.id, { k: 'say', title: `Bomb! −${e.n}`, hint: 'Cut the other way next time.', good: false, ms: 1000 }); if (person(e.id) && Math.random() < 0.7) meme('sutli', { n: name(e.id) }, 1700); break;
+    case 'tomato': sound('swish'); sound('squish'); note(e.to, { k: 'say', title: 'Tomato in the face!', good: false, ms: 900 }); note(e.id, { k: 'say', title: `Tomato for ${name(e.to)}!`, good: true, ms: 800 }); if ((person(e.id) || person(e.to)) && Math.random() < 0.5) meme('tomato', { n: name(e.id), m: name(e.to) }, 1600); break;
+    case 'flying': sound('bell'); call('Golden Hapus! Cut it when it is over you', 1700, '#ffd23a'); break;
+    case 'hapus': board(); sound('coin'); sound('cheer'); call(`${name(e.id)} has the Hapus! +${e.n}`, 1500, tint(e.id)); note(e.id, { k: 'say', title: `Golden Hapus! +${e.n}`, good: true }); meme('hapus', { n: name(e.id) }, 1700); break;
+    case 'fever': sound('boost'); sound('airhorn'); sendStates(); call('Juice Toofan!', 1100, tint(e.id)); note(e.id, { k: 'say', title: 'Juice Toofan! Swing!', good: true, ms: 1200 }); if (person(e.id)) meme('toofan', { n: name(e.id) }, 1700); break;
+    case 'dropped': if (person(e.id)) sound('land'); break;
+    case 'tarbooz': sound('horn'); sendStates(); call('Giant tarbooz! Swing swing swing!', 1800, '#ff6a7a'); for (const p of match.players) note(p.id, { k: 'say', title: 'Swing swing swing!', hint: 'Chop the giant tarbooz.', good: true, ms: 1500 }); break;
+    case 'chop': board(); sound('slice'); note(e.id, { k: 'hit', shot: `+${e.n}`, quality: 1, big: e.hard, word: 'Chop!' }); break;
+    case 'burst': board(); sound('bomb'); sound('squish'); sound('cheer'); note(e.id, { k: 'say', title: `Burst! +${e.n}`, good: true }); if (e.first) meme('tarbooz', { n: name(e.id) }, 1800); break;
+    case 'basket': board(); sound('cheer'); sendStates(); call(`${name(e.id)} wins the round with ${e.n}`, 2000, tint(e.id)); break;
+    // tug of war
+    case 'dhol': sound(e.kind === 'stop' ? 'block' : e.kind === 'mega' ? 'dhamaka' : 'dhol'); break;
+    case 'halt': note(e.id, { k: 'say', title: 'RUKO! Do not pull!', good: false, ms: 900 }); break;
+    case 'heave': if (person(e.id) || e.big) sound(e.big ? 'big' : 'creak'); note(e.id, { k: 'hit', shot: e.chain > 1 ? `${e.chain} perfect in a row` : '', quality: { perfect: 1, good: 0.7, weak: 0.3 }[e.grade], big: e.big, word: e.zor ? 'HAISHA!' : { perfect: 'Perfect!', good: 'Good', weak: 'A bit off the beat' }[e.grade] }); if (e.zor) { call('Haisha!', 700, tint(e.id)); if (Math.random() < 0.45) meme('haisha', { n: name(e.id) }, 1500); } break;
+    case 'offbeat': note(e.id, { k: 'say', title: e.early ? 'Too early' : 'Too late', hint: 'Swing when the ring meets the line.', good: false, ms: 700 }); break;
+    case 'foul': sound('sad'); note(e.id, { k: 'say', title: 'That was a red hand!', hint: 'Do not pull on red.', good: false, ms: 1000 }); if (person(e.id)) meme('ruko', { n: name(e.id) }, 1700); break;
+    case 'dheel': sound('slip'); note(e.id, { k: 'say', title: 'Slack!', good: true, ms: 500 }); break;
+    case 'tricked': sound('boing'); sound('thud'); note(e.id, { k: 'say', title: `${name(e.to)} fell for it!`, hint: 'Pull now!', good: true, ms: 900 }); note(e.to, { k: 'say', title: 'They let go! You fell over', good: false, ms: 900 }); if (person(e.id) || person(e.to)) meme('dhokha', { n: name(e.id), m: name(e.to) }, 1600); break;
+    case 'cow': sound('moo'); call(`The cow helps ${name(e.id)}!`, 1500, tint(e.id)); meme('gaay', { n: name(e.id) }, 1800); break;
+    case 'mud': board(); sound('splash'); sound('ooh'); sendStates(); call(`${name(e.id)} is in the mud!`, 1500, tint(e.id)); note(e.id, { k: 'say', title: 'Splash! In the mud', hint: 'Back next round.', good: false }); if (match.alive.length > 1 || Math.random() < 0.5) meme('mud', { m: name(e.id), n: name(e.id) }, 1700); break;
+    case 'champ': board(); sound('bell'); sound('cheer'); sendStates(); call(`${name(e.id)} wins the round!`, 2200, tint(e.id)); note(e.id, { k: 'say', title: 'You won the round!', good: true }); setTimeout(() => { if (match) meme('pehelwan', { n: name(e.id) }, 2200); }, 900); break;
     // power-ups, in every game
     case 'orb': sound('coin'); break;
     case 'dive': sound('leap'); if (person(e.id)) call('What a dive!', 700, tint(e.id)); break;
     case 'turbo': sound('boost'); note(e.id, { k: 'say', title: 'Drift turbo!', good: true, ms: 600 }); break;
     case 'powered': { const q = POWERS[e.what]; sound(q.bad ? 'zap' : 'shield'); sendStates(); call(`${q.name}!`, 700, q.color); note(e.id, { k: 'say', title: `${q.name}!`, hint: q.bad ? (e.to.length ? 'Got them. Attack!' : 'Their shields held.') : q.hint, good: true, ms: 1200, power: e.what }); for (const id of e.to) note(id, { k: 'say', title: e.what === 'freeze' ? 'Frozen!' : 'Chakkar! Everything is mirrored', good: false, ms: 1100, power: e.what }); break; }
     case 'spent': if (e.what === 'shield') { sound('shield'); note(e.id, { k: 'say', title: 'Shield saved you!', good: true, ms: 700 }); } break;
-    case 'boom': sound('bomb'); if (Math.random() < 0.7) meme('cooker', {}, 1700); break;
-    case 'saand': sound('moo'); sound('gallop'); call('Saand! Get off the red line!', 1500, '#ff5a45'); if (Math.random() < 0.6) meme('bull2', {}, 1900); break;
-    case 'whack': if (!e.id) { sound('big'); note(e.to, { k: 'say', title: e.shot === 'cooker' ? 'Cooker blast!' : 'The bull got you!', good: false, ms: 700 }); break; } if (e.shot === undefined) { sound('big'); meme('chappal', { n: name(e.id), m: name(e.to) }, 1700); note(e.to, { k: 'say', title: 'Your ball got whacked!', good: false }); sendStates(); break; }
-      sound(e.big ? 'big' : 'pouf'); note(e.id, { k: 'hit', shot: name(e.to), quality: 1, big: e.big, word: e.big ? 'Dhishoom!' : 'Whack!' }); note(e.to, { k: 'say', title: 'Ouch!', good: false, ms: 400 }); if (e.big && Math.random() < 0.35) meme('big', { n: name(e.id), m: name(e.to) }, 1300); break;
-    case 'dodge': sound('squeak'); note(e.id, e.neat ? { k: 'say', title: 'Perfect! Hit back!', hint: 'Extra strong for two seconds.', good: true, ms: 1000 } : { k: 'say', title: 'Dodged!', good: true, ms: 600 }); if (e.neat && person(e.id) && Math.random() < 0.6) meme('parry', { n: name(e.id), m: name(e.by) }, 1500); break;
-    case 'grab': sound(e.what === 'kela' ? 'slip' : 'good'); sendStates(); note(e.id, { k: 'say', title: GRAB[e.what], good: e.what !== 'kela', ms: 900 }); if (e.what === 'kela') meme('slip', { n: name(e.id) }, 1500); break;
-    case 'fell': sound('fall'); sound('ooh'); sendStates(); note(e.id, { k: 'say', title: 'You fell off!', hint: 'Back next round.', good: false }); meme('fell', { m: name(e.id), n: name(e.by) }, 1900); break;
-    case 'round': board(); sound('bell'); sound('cheer'); sendStates(); call(`${name(e.id)} is the last one up!`, 2200, tint(e.id)); meme('last1', { n: name(e.id) }, 2600); note(e.id, { k: 'say', title: 'You won the round!', good: true }); break;
-    // kites
-    case 'crossed': if (person(e.id)) { sound('tick'); note(e.id, { k: 'say', title: 'Pull now!', hint: 'Swing up to cut, down to go slack.', good: true, ms: 700 }); } break;
-    case 'saw': sound('saw'); note(e.id, { k: 'hit', shot: '', quality: 1, word: 'Khich!' }); note(e.to, { k: 'say', title: 'They are cutting you!', hint: 'Pull back, or swing down to go slack.', good: false, ms: 700 }); break;
-    case 'kati': board(); sound('cheer'); sound('snap'); sendStates(); call(`${name(e.to)}: kati patang!`, 1500, tint(e.to)); meme(e.id ? 'kati' : 'crow', { n: name(e.id), m: name(e.to) }, 2000); note(e.id, { k: 'say', title: 'Kai po che!', good: true }); note(e.to, { k: 'say', title: e.how === 'snap' ? 'Your string snapped!' : 'Kati patang!', hint: e.n ? `${e.n} ${e.n === 1 ? 'kite' : 'kites'} left.` : 'That was your last kite.', good: false }); break;
-    case 'knocked': board(); sendStates(); call(`${name(e.id)} is out of kites!`, 1800, tint(e.id)); break;
-    case 'sent': sound('caw'); note(e.id, { k: 'say', title: 'Crow sent!', good: true, ms: 700 }); break;
-    case 'tight': sound('creak'); note(e.id, { k: 'say', title: 'String too tight!', hint: 'Lift your finger or swing down.', good: false, ms: 900 }); break;
-    case 'dheel': sound('swish'); note(e.id, { k: 'say', title: 'Dheel!', hint: 'Slack string: hard to cut.', good: true, ms: 700 }); break;
-    case 'slip': note(e.by, { k: 'say', title: 'They went slack!', hint: 'Your own string is fraying.', good: false, ms: 800 }); break;
-    case 'special': sound('boost'); sound('saw'); call('Special cut!', 800, tint(e.id)); break;
-    case 'gust': sound('swish'); call(e.way < 0 ? '← Gust of wind!' : 'Gust of wind! →', 1200, '#d8f3ff'); break;
-    case 'lift': if (person(e.id)) sound('boost'); note(e.id, { k: 'say', title: 'Rising air!', good: true, ms: 600 }); break;
-    case 'star': board(); sound('good'); note(e.id, { k: 'say', title: `+${e.n}`, good: true, ms: 500 }); break;
-    case 'loot': board(); sound('good'); meme('loot', { n: name(e.id) }, 1500); break;
-    case 'glass': sound('shield'); note(e.id, { k: 'say', title: 'Glass string!', hint: 'You cut twice as fast.', good: true, ms: 1200 }); break;
-    case 'storm': sound('zap'); call('Storm! Keep out of the cloud', 1500); break;
-    case 'eagle': sound('screech'); call('Eagle! It hunts the leader', 1500, '#f6d743'); meme('eagle', {}, 1800); break;
-    case 'scared': board(); sound('screech'); note(e.id, { k: 'say', title: 'Eagle chased off!', good: true, ms: 900 }); break;
-    case 'zap': sound('zap'); note(e.id, { k: 'say', title: 'Lightning!', hint: 'Fly out of the cloud.', good: false, ms: 900 }); if (person(e.id)) meme('zap', { n: name(e.id) }, 1700); break;
-    case 'double': sound('bell'); sound('zap'); call('Toofan! Strings do not mend any more', 2200, '#f6d743'); break;
-    case 'peck': sound(e.eagle ? 'screech' : 'caw'); note(e.id, { k: 'say', title: e.eagle ? 'Eagle! Swing at it!' : 'Crow!', good: false, ms: 600 }); if (person(e.id)) meme(e.eagle ? 'eagle' : 'crow', { n: name(e.id) }, 1500); break;
+    case 'whack': sound('big'); meme('chappal', { n: name(e.id), m: name(e.to) }, 1700); note(e.to, { k: 'say', title: 'Your ball got whacked!', good: false }); break;
     case 'over': {
       if (!hosting && tryout) break;
       if (tryout?.done) { endTryout(); break; }
@@ -680,7 +665,7 @@ function layPanels(list) {
     if (game.id === 'archery') { v.insertAdjacentHTML('beforeend', '<svg class="sight" preserveAspectRatio="xMidYMid slice"></svg><i class="dot"></i>'); o.sight = v.querySelector('svg'); o.dot = v.querySelector('.dot'); }
     o.pop = document.createElement('em'); v.append(o.pop); return o;
   }) : [];
-  $('panels').className = stage.viewers ? 'split' : ['golf', 'brawl'].includes(game.id) ? 'column' : game.rally ? 'corners' : ''; $('panels').replaceChildren(...panels.map(o => o.v ?? o.d));
+  $('panels').className = stage.viewers ? 'split' : game.id === 'golf' ? 'column' : game.rally ? 'corners' : ''; $('panels').replaceChildren(...panels.map(o => o.v ?? o.d));
 }
 function pop(id, text) { const o = panels.find(o => o.p.id === id); if (!o?.pop) return; o.pop.textContent = text; o.pop.className = ''; void o.pop.offsetWidth; o.pop.className = 'on'; }
 /** Marks in the archery sight, in thousandths of a radian: how far an arrow drops at each distance. */

@@ -1,4 +1,4 @@
-import { poseFromAngles, headingOf, toPlayer, recentre, untilt, restOf, SwingDetector, Smoother, GuardPose, Calibrator } from '/motion.js';
+import { poseFromAngles, headingOf, toPlayer, recentre, untilt, restOf, SwingDetector, Smoother, Calibrator } from '/motion.js';
 import { aimFrom } from '/learn.js';
 import { POWERS } from '/power.js';
 import { EMOTES, GEAR } from '/style.js';
@@ -17,7 +17,7 @@ $('name').value = store.get('racket.name') || '';
 // How this phone is set up. Kept on the phone, so that everybody has their own.
 const num = (k, d) => { const v = parseFloat(store.get(k)); return v >= 0.5 && v <= 2 ? v : d; };
 let swingK = num('khel.swing', { soft: 1.35, hard: 0.75 }[store.get('racket.feel')] ?? 1), tiltK = num('khel.tilt', 1), rest = { tilt: 0, pitch: 0, ...(k => { try { return JSON.parse(k); } catch { return {}; } })(store.get('khel.rest')) }, buzzes = store.get('khel.buzz') !== 'off';
-const detector = new SwingDetector(swingK), smooth = { shaft: new Smoother(), normal: new Smoother() }, shield = new GuardPose();
+const detector = new SwingDetector(swingK), smooth = { shaft: new Smoother(), normal: new Smoother() };
 let name = '', joined = false, closed = false, touch = false, screen = 'join';
 let pose = null, heading = [0, 1], sawMotion = false, lastPoseSent = 0, info = { screen: 'lobby' };
 
@@ -103,7 +103,7 @@ function render() {
   $('who').textContent = info.name || name;
   $('score').textContent = info.score || '';
   const more = info.people > 1 ? ` (${info.ups}/${info.people})` : ''; $('go').hidden = !info.canStart && !info.up; $('go').textContent = info.up ? `Waiting for the others${more}` : (info.screen === 'over' ? 'Rematch!' : "I'm ready") + more; $('go').classList.toggle('waiting', !!info.up);
-  $('outfit').textContent = `Outfit: ${(GEAR.find(g => g[0] === info.gear) ?? GEAR[0])[1].toLowerCase()}`; const pw = info.screen === 'play' && info.ability; $('ability').hidden = !pw; if (pw) badge(info.ability); $('dial').hidden = !(acting2() && !touch && (info.learn ? ['tilt', 'point'].includes(info.learn.move) : info.task?.mode)); if (!info.task?.guard && shield.on) { shield.on = false; raise(false); }
+  $('outfit').textContent = `Outfit: ${(GEAR.find(g => g[0] === info.gear) ?? GEAR[0])[1].toLowerCase()}`; const pw = info.screen === 'play' && info.ability; $('ability').hidden = !pw; if (pw) badge(info.ability); $('dial').hidden = !(acting2() && !touch && (info.learn ? ['tilt', 'point'].includes(info.learn.move) : info.task?.mode));
   $('pick').hidden = !info.games;
   const l = info.learn; $('racket').classList.toggle('learn', !!l); $('move').hidden = !l; $('skip').hidden = !l && !info.practice; $('skip').textContent = l ? 'Skip tutorial' : 'Practice game. Start the real match'; $('meter').hidden = !l?.meter; if (l) { gesture($('move'), l.move, touch); if (l.n + l.title !== shown) { shown = l.n + l.title; power(0); buzz([30]); clearTimeout(cueTimer); notice = 0; } }
   if (info.games && document.activeElement !== $('game')) { if ($('game').length !== info.games.length) $('game').replaceChildren(...info.games.map(([id, n]) => new Option(n, id))); $('game').value = info.game; }
@@ -146,15 +146,11 @@ function onOrientation(e) {
   if (screen === 'tune') { const got = tuner?.feed(now, rate, pose, heading); showTune(); if (got) tuned(got); return; }
   if (screen !== 'racket' || touch) return;
   const shaft = smooth.shaft.feed(untilt(toPlayer(pose.shaft, heading), rest.tilt, rest.pitch), rate, gap), normal = smooth.normal.feed(untilt(toPlayer(pose.normal, heading), rest.tilt, rest.pitch), rate, gap);
-  if (info.task?.guard && info.screen === 'play') { const on = shield.feed(now, rate, pose.shaft[2]); if (on !== null) raise(on); }
   if (acting2() && now - lastPoseSent > 33) {
     lastPoseSent = now; const r = v => v.map(x => Math.round(x * 100) / 100); toGame({ t: 'pose', s: r(shaft), n: r(normal), ...(tiltK !== 1 && { g: tiltK }) });
     if (!$('dial').hidden) { const a = aimFrom(shaft, normal, tiltK), steer = info.learn ? info.learn.move === 'tilt' : !!info.task?.spring; turnDial($('dial'), steer ? a.steer : a.x, a.y, a.roll); }
   }
 }
-let lowering = 0;
-/** Shield up at once, but down a moment later: a swing out of the guard must still find it charged. */
-function raise(on) { clearTimeout(lowering); $('racket').classList.toggle('held', on); if (on) { buzz([15]); toGame({ t: 'guard', on }); } else lowering = setTimeout(() => toGame({ t: 'guard', on: false }), 380); }
 /** The movement indicator: a ball that rolls the way the phone leans or points. */
 function turnDial(el, x, y, roll) { el.firstElementChild.style.transform = `translate(${(x * 44).toFixed(1)}px, ${(-y * 44).toFixed(1)}px)`; el.lastElementChild.style.transform = `rotate(${(roll * 46).toFixed(1)}deg)`; }
 function onMotion(e) {
@@ -195,7 +191,7 @@ const mode = () => info.learn ? { point: 'free', tilt: 'free', hold: 'aim' }[inf
 const stick = { x: 0, y: 0, rest: 0 }, sendStick = () => toGame({ t: 'aim', x: Math.round(stick.x * 100) / 100, y: Math.round(stick.y * 100) / 100, touch: true });
 setInterval(() => { if (!touch || !acting2() || mode() !== 'free') return; if (start && !start.used) sendStick(); else if (stick.rest > 0) { stick.rest--; sendStick(); } }, 33);
 let lastDrag = 0; const drag = e => { const now = performance.now(); if (now - lastDrag < 33) return; lastDrag = now; const r = $('pad').getBoundingClientRect(); toGame({ t: 'aim', x: clip((e.clientX - r.left) / r.width * 2.4 - 1.2), y: clip(1.2 - (e.clientY - r.top) / r.height * 2.4), touch: true }); };
-const press = on => { if (acting2()) { toGame({ t: 'hold', on }); $('racket').classList.toggle('held', on && ['aim', 'guard'].includes(mode())); if (on) buzz([15]); } };
+const press = on => { if (acting2()) { toGame({ t: 'hold', on }); $('racket').classList.toggle('held', on && mode() === 'aim'); if (on) buzz([15]); } };
 const tapped = () => { if (acting2()) { toGame({ t: 'tap' }); buzz([18]); } };
 const swipe = (dx, dy, ms) => { const d = Math.hypot(dx, dy); return { kind: Math.abs(dx) > Math.abs(dy) * 1.6 ? 'flat' : dy < 0 ? 'under' : 'over', power: Math.min(1, Math.max(0.05, d / Math.max(8, ms) / 2.6)), aim: Math.abs(dx) < d * 0.16 ? 0 : clip(dx / d * 1.4) }; };
 $('pad').addEventListener('pointerdown', e => {

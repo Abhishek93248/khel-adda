@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { Human, LOOKS } from '/human.js';
 import { makeAuto } from '/kit.js';
-import { SKY } from '/kite.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -77,6 +76,119 @@ export const STROKES = {
     key(0.2, { h: [-0.04, 1.5, 0.44], l: [-0.3, 1.05, 0.12], s: [-0.4, 0.88, 0.1], tw: -0.4, ln: 0.08, cr: 0.03 }),
     key(0.6, {}),
   ],
+  // Backhand above the head: the back turns to the net, the elbow goes up first, then the wrist snaps through.
+  bhover: [
+    key(-0.45, { h: [-0.12, 1.36, 0.22], l: [-0.42, 1.12, 0.1], s: [-0.6, 0.6, -0.4], tw: -1.0, ln: 0.02, sd: -0.08, cr: 0.12, rf: [-0.12, 0, 0.1], lf: [-0.2, 0, -0.3] }),
+    key(-0.18, { h: [-0.2, 1.66, 0.12], l: [-0.46, 0.98, 0.0], s: [-0.3, -0.75, -0.5], n: [0.2, 0.3, -0.9], tw: -1.35, ln: -0.06, sd: -0.14, cr: 0.1, rf: [-0.18, 0, 0.2], lf: [-0.2, 0, -0.3] }),
+    key(-0.07, { h: [-0.24, 1.86, 0.12], l: [-0.46, 0.98, -0.05], s: [-0.7, -0.05, -0.6], n: [0.2, 0, -0.95], tw: -1.2, ln: -0.08, sd: -0.14, cr: 0.03, rf: [-0.18, 0, 0.2], lf: [-0.2, 0, -0.3] }),
+    key(0, { h: [-0.24, 1.96, 0.2], l: [-0.45, 1.0, -0.05], s: [-0.18, 0.95, 0.24], n: [0, 0.3, -0.95], tw: -1.0, ln: -0.02, sd: -0.12, cr: -0.02, rf: [-0.18, 0, 0.2], lf: [-0.2, 0, -0.3] }),
+    key(0.09, { h: [-0.1, 1.86, 0.4], l: [-0.44, 1.02, 0], s: [0.25, 0.45, 0.85], n: [0, 0.8, -0.5], tw: -0.75, ln: 0.1, cr: 0.05, rf: [-0.1, 0, 0.22], lf: [-0.2, 0, -0.26] }),
+    key(0.26, { h: [0.14, 1.44, 0.48], l: [-0.34, 1.06, 0.16], s: [0.3, 0.3, 0.85], tw: -0.3, ln: 0.18, cr: 0.1 }), key(0.62, {}),
+  ],
+  // The shuttle has gone past the left ear but is taken with the forehand all the same.
+  around: [
+    key(-0.45, { h: [0.26, 1.46, -0.12], l: [-0.32, 1.56, 0.3], s: [0.1, 0.95, -0.2], tw: 0.6, ln: -0.06, sd: -0.12, cr: 0.1 }),
+    key(-0.18, { h: [0.24, 1.7, -0.2], l: [-0.4, 1.7, 0.2], s: [0.2, 0.4, -0.85], tw: 0.6, ln: -0.2, sd: -0.3, cr: 0.08, rf: [0.18, 0, 0.05], lf: [-0.34, 0, -0.1] }),
+    key(-0.08, { h: [0.1, 1.86, -0.1], l: [-0.44, 1.35, 0.1], s: [-0.3, -0.5, -0.8], n: [0, -0.8, 0.5], tw: 0.2, ln: -0.14, sd: -0.38, cr: 0.03, rf: [0.2, 0, 0.1], lf: [-0.36, 0, -0.12] }),
+    key(0, { h: [-0.12, 1.98, 0.15], l: [-0.46, 1.05, 0], s: [-0.3, 0.86, 0.4], n: [0.1, -0.35, 0.93], tw: -0.2, ln: 0.06, sd: -0.42, cr: 0, rf: [0.22, 0, 0.16], lf: [-0.36, 0, -0.12] }),
+    key(0.1, { h: [0.04, 1.6, 0.52], l: [-0.42, 0.98, -0.05], s: [0.2, -0.1, 0.97], n: [0, -0.95, -0.1], tw: -0.4, ln: 0.3, sd: -0.22, cr: 0.06, rf: [0.2, 0, 0.3], lf: [-0.3, 0, -0.1] }),
+    key(0.26, { h: [0.3, 1.02, 0.36], l: [-0.34, 1.0, 0], s: [0.5, -0.7, 0.3], tw: -0.35, ln: 0.36, cr: 0.13 }), key(0.62, {}),
+  ],
+  // Low on the left: a long step with the right foot, then up through the shuttle.
+  bhunder: [
+    key(-0.42, { h: [-0.06, 1.14, 0.36], l: [-0.42, 1.1, 0.1], s: [-0.6, 0.65, -0.1], tw: -0.6, ln: 0.26, cr: 0.17, rf: [0, 0, 0.36] }),
+    key(-0.14, { h: [-0.28, 0.82, 0.3], l: [-0.46, 1.1, -0.16], s: [-0.65, -0.5, -0.3], n: [0.2, 0.4, -0.8], tw: -0.75, ln: 0.44, cr: 0.28, rf: [-0.14, 0, 0.62], lf: [-0.2, 0, -0.42] }),
+    key(0, { h: [-0.24, 0.78, 0.62], l: [-0.44, 1.14, -0.34], s: [-0.35, -0.3, 0.88], n: [0, 0.7, -0.65], tw: -0.5, ln: 0.5, cr: 0.31, rf: [-0.14, 0, 0.74], lf: [-0.2, 0, -0.45] }),
+    key(0.12, { h: [-0.08, 1.26, 0.64], l: [-0.46, 1.14, -0.3], s: [0.05, 0.75, 0.62], tw: -0.25, ln: 0.36, cr: 0.25, rf: [-0.12, 0, 0.72], lf: [-0.2, 0, -0.45] }),
+    key(0.3, { h: [0.2, 1.52, 0.42], l: [-0.42, 1.08, -0.1], s: [0.4, 0.85, 0.1], tw: 0.1, ln: 0.2, cr: 0.15, rf: [0.04, 0, 0.44], lf: [-0.18, 0, -0.25] }), key(0.65, {}),
+  ],
+  // At the net: the racket goes out in front, arm long, hardly any swing.
+  netfore: [
+    key(-0.4, { h: [0.3, 1.26, 0.46], l: [-0.36, 1.12, 0.06], s: [0.2, 0.7, 0.7], n: [0, 0.6, 0.75], tw: 0.1, ln: 0.26, cr: 0.16, rf: [0.2, 0, 0.36], lf: [-0.16, 0, -0.26] }),
+    key(-0.1, { h: [0.34, 1.24, 0.62], l: [-0.48, 1.2, -0.28], s: [0.2, 0.18, 0.96], n: [0, 0.9, 0.3], tw: 0.05, ln: 0.44, cr: 0.27, rf: [0.22, 0, 0.72], lf: [-0.16, 0, -0.46] }),
+    key(0, { h: [0.32, 1.28, 0.68], l: [-0.5, 1.22, -0.32], s: [0.12, 0.12, 0.98], n: [0.2, 0.92, 0.2], tw: 0, ln: 0.46, cr: 0.28, rf: [0.22, 0, 0.76], lf: [-0.16, 0, -0.46] }),
+    key(0.2, { h: [0.24, 1.34, 0.66], l: [-0.5, 1.2, -0.3], s: [-0.05, 0.25, 0.95], n: [-0.2, 0.9, 0.2], tw: -0.05, ln: 0.42, cr: 0.26, rf: [0.22, 0, 0.72], lf: [-0.16, 0, -0.44] }), key(0.65, {}),
+  ],
+  netback: [
+    key(-0.4, { h: [-0.04, 1.28, 0.5], l: [-0.42, 1.1, 0.02], s: [-0.4, 0.65, 0.6], n: [0, 0.6, -0.75], tw: -0.45, ln: 0.26, cr: 0.16, rf: [0.02, 0, 0.4], lf: [-0.2, 0, -0.26] }),
+    key(-0.1, { h: [-0.2, 1.24, 0.62], l: [-0.42, 1.18, -0.34], s: [-0.3, 0.18, 0.93], n: [0, 0.9, -0.3], tw: -0.6, ln: 0.44, cr: 0.27, rf: [-0.12, 0, 0.74], lf: [-0.2, 0, -0.46] }),
+    key(0, { h: [-0.2, 1.28, 0.68], l: [-0.42, 1.2, -0.38], s: [-0.22, 0.12, 0.96], n: [-0.2, 0.92, -0.2], tw: -0.6, ln: 0.46, cr: 0.28, rf: [-0.12, 0, 0.78], lf: [-0.2, 0, -0.46] }),
+    key(0.2, { h: [-0.12, 1.34, 0.66], l: [-0.42, 1.18, -0.34], s: [0, 0.25, 0.95], n: [0.2, 0.9, -0.2], tw: -0.5, ln: 0.42, cr: 0.26, rf: [-0.12, 0, 0.74], lf: [-0.2, 0, -0.44] }), key(0.65, {}),
+  ],
+  bhdefend: [
+    key(-0.42, { h: [-0.04, 0.98, 0.46], l: [-0.42, 1.0, 0.16], s: [-0.45, 0.3, 0.85], n: [0, 0.2, -0.95], tw: -0.25, ln: 0.42, cr: 0.3, rf: [0.32, 0, 0.1], lf: [-0.36, 0, 0] }),
+    key(-0.08, { h: [-0.14, 0.92, 0.42], l: [-0.46, 0.98, 0.08], s: [-0.5, -0.05, 0.85], n: [0, 0.4, -0.9], tw: -0.35, ln: 0.45, cr: 0.33, rf: [0.32, 0, 0.12], lf: [-0.38, 0, 0] }),
+    key(0, { h: [-0.12, 1.0, 0.62], l: [-0.48, 1.0, 0], s: [-0.3, 0.25, 0.92], n: [0, 0.4, -0.9], tw: -0.25, ln: 0.42, cr: 0.32, rf: [0.32, 0, 0.12], lf: [-0.38, 0, 0] }),
+    key(0.14, { h: [0.02, 1.16, 0.64], l: [-0.46, 1.02, 0], s: [0, 0.75, 0.66], tw: -0.1, ln: 0.36, cr: 0.26, rf: [0.32, 0, 0.1], lf: [-0.36, 0, 0] }), key(0.5, {}),
+  ],
+  // Tennis: both hands on the grip, shoulders turned right round, low to high and out over the right shoulder.
+  twohand: [
+    key(-0.45, { h: [-0.16, 1.14, 0.26], l: [-0.22, 1.2, 0.2], s: [-0.6, 0.65, -0.45], tw: -0.9, ln: 0.14, cr: 0.13, rf: [0.06, 0, 0.26], lf: [-0.24, 0, -0.12] }),
+    key(-0.15, { h: [-0.38, 0.9, 0.06], l: [-0.46, 0.92, -0.02], s: [-0.62, -0.28, -0.72], n: [0.75, 0, -0.65], tw: -1.2, ln: 0.2, cr: 0.23, rf: [0.0, 0, 0.36], lf: [-0.26, 0, -0.16] }),
+    key(0, { h: [-0.2, 1.04, 0.46], l: [-0.29, 1.06, 0.48], s: [-0.88, 0.02, 0.46], n: [-0.45, 0.05, -0.9], tw: -0.45, ln: 0.22, cr: 0.16, rf: [0.02, 0, 0.38], lf: [-0.26, 0, -0.14] }),
+    key(0.12, { h: [0.16, 1.32, 0.52], l: [0.07, 1.36, 0.56], s: [0.1, 0.45, 0.88], n: [0.9, 0, -0.2], tw: 0.2, ln: 0.16, cr: 0.09, rf: [0.04, 0, 0.36], lf: [-0.25, 0, 0] }),
+    key(0.32, { h: [0.3, 1.56, 0.2], l: [0.2, 1.54, 0.26], s: [0.62, 0.3, -0.7], tw: 0.65, ln: 0.08, cr: 0.06, rf: [0.08, 0, 0.3], lf: [-0.22, 0, 0.06] }), key(0.7, {}),
+  ],
+  // Topspin: from down by the knee to over the shoulder.
+  topspin: [
+    key(-0.45, { h: [0.5, 1.28, -0.06], l: [0.0, 1.26, 0.44], s: [0.35, 0.85, -0.35], tw: 0.95, ln: 0.1, cr: 0.13, rf: [0.26, 0, -0.2], lf: [-0.18, 0, 0.22] }),
+    key(-0.15, { h: [0.56, 0.8, -0.14], l: [-0.1, 1.22, 0.44], s: [0.6, -0.42, -0.66], n: [0.6, -0.3, 0.7], tw: 0.9, ln: 0.2, cr: 0.24, rf: [0.28, 0, -0.2], lf: [-0.2, 0, 0.28] }),
+    key(0, { h: [0.42, 1.05, 0.46], l: [-0.3, 1.2, 0.16], s: [0.86, 0.02, 0.46], n: [-0.3, -0.15, 0.94], tw: 0.05, ln: 0.2, cr: 0.14, rf: [0.26, 0, -0.16], lf: [-0.2, 0, 0.28] }),
+    key(0.1, { h: [0.12, 1.52, 0.52], l: [-0.34, 1.28, 0.14], s: [-0.2, 0.8, 0.5], n: [-0.6, -0.5, 0.5], tw: -0.55, ln: 0.14, cr: 0.05, rf: [0.24, 0.03, 0.02], lf: [-0.2, 0, 0.24] }),
+    key(0.3, { h: [-0.22, 1.62, 0.12], l: [-0.28, 1.36, 0.2], s: [-0.5, 0.1, -0.85], tw: -0.95, ln: 0.08, cr: 0.05 }), key(0.68, {}),
+  ],
+  // Backspin: from up by the ear, down and through, face open.
+  slicefore: [
+    key(-0.42, { h: [0.46, 1.5, -0.04], l: [-0.1, 1.25, 0.42], s: [0.3, 0.85, -0.4], n: [0.2, 0.5, 0.8], tw: 0.8, ln: 0.12, cr: 0.12, rf: [0.24, 0, -0.16], lf: [-0.18, 0, 0.24] }),
+    key(-0.12, { h: [0.5, 1.38, 0.06], l: [-0.2, 1.22, 0.34], s: [0.6, 0.65, -0.35], n: [0, 0.6, 0.8], tw: 0.6, ln: 0.2, cr: 0.17, rf: [0.24, 0, -0.16], lf: [-0.18, 0, 0.32] }),
+    key(0, { h: [0.4, 1.06, 0.48], l: [-0.34, 1.16, 0.14], s: [0.8, 0.22, 0.5], n: [0, 0.55, 0.82], tw: 0.15, ln: 0.27, cr: 0.2, rf: [0.24, 0, -0.16], lf: [-0.18, 0, 0.34] }),
+    key(0.14, { h: [0.16, 0.84, 0.66], l: [-0.42, 1.1, 0], s: [0.3, 0.12, 0.93], n: [0, 0.95, 0.3], tw: -0.2, ln: 0.32, cr: 0.21, rf: [0.24, 0, -0.1], lf: [-0.18, 0, 0.34] }), key(0.34, { h: [0.0, 1.0, 0.62], s: [-0.2, 0.4, 0.88], tw: -0.35, ln: 0.24, cr: 0.13 }), key(0.65, {}),
+  ],
+  sliceback: [
+    key(-0.42, { h: [-0.18, 1.46, 0.12], l: [-0.3, 1.5, -0.04], s: [-0.4, 0.8, -0.45], n: [0, 0.5, -0.85], tw: -0.95, ln: 0.14, cr: 0.12, rf: [0.02, 0, 0.32] }),
+    key(-0.12, { h: [-0.34, 1.34, 0.14], l: [-0.46, 1.36, -0.1], s: [-0.7, 0.6, -0.35], n: [0, 0.6, -0.8], tw: -1.05, ln: 0.22, cr: 0.17, rf: [-0.04, 0, 0.44], lf: [-0.24, 0, -0.2] }),
+    key(0, { h: [-0.24, 1.06, 0.54], l: [-0.5, 1.2, -0.3], s: [-0.8, 0.2, 0.5], n: [0, 0.55, -0.82], tw: -0.6, ln: 0.3, cr: 0.21, rf: [-0.04, 0, 0.48], lf: [-0.24, 0, -0.24] }),
+    key(0.14, { h: [0.08, 0.88, 0.7], l: [-0.52, 1.2, -0.42], s: [-0.1, 0.12, 0.98], n: [0, 0.95, -0.3], tw: -0.35, ln: 0.32, cr: 0.21, rf: [-0.04, 0, 0.48], lf: [-0.24, 0, -0.26] }), key(0.34, { h: [0.4, 1.12, 0.52], l: [-0.5, 1.16, -0.32], s: [0.6, 0.4, 0.65], tw: 0, ln: 0.2, cr: 0.13 }), key(0.65, {}),
+  ],
+  // Volleys: no backswing, a step and a punch.
+  volleyfore: [
+    key(-0.4, { h: [0.34, 1.26, 0.3], l: [-0.16, 1.24, 0.4], s: [0.4, 0.88, 0.1], n: [0, 0.2, 0.95], tw: 0.35, ln: 0.22, cr: 0.17 }),
+    key(-0.1, { h: [0.44, 1.3, 0.22], l: [-0.26, 1.24, 0.36], s: [0.6, 0.76, 0.05], n: [0, 0.25, 0.95], tw: 0.45, ln: 0.24, cr: 0.19, rf: [0.24, 0, -0.14], lf: [-0.06, 0, 0.42] }),
+    key(0, { h: [0.4, 1.22, 0.58], l: [-0.36, 1.2, 0.2], s: [0.7, 0.55, 0.42], n: [0, 0.3, 0.94], tw: 0.12, ln: 0.32, cr: 0.2, rf: [0.24, 0, -0.2], lf: [-0.04, 0, 0.5] }),
+    key(0.14, { h: [0.32, 1.12, 0.66], l: [-0.38, 1.16, 0.14], s: [0.55, 0.45, 0.68], n: [0, 0.45, 0.88], tw: 0, ln: 0.32, cr: 0.19, rf: [0.24, 0, -0.2], lf: [-0.04, 0, 0.5] }), key(0.45, {}),
+  ],
+  volleyback: [
+    key(-0.4, { h: [-0.04, 1.28, 0.4], l: [-0.24, 1.36, 0.26], s: [-0.5, 0.85, 0.1], n: [0, 0.2, -0.95], tw: -0.5, ln: 0.22, cr: 0.17 }),
+    key(-0.1, { h: [-0.2, 1.32, 0.3], l: [-0.32, 1.38, 0.12], s: [-0.6, 0.76, 0], n: [0, 0.25, -0.95], tw: -0.75, ln: 0.24, cr: 0.19, rf: [-0.06, 0, 0.42], lf: [-0.24, 0, -0.14] }),
+    key(0, { h: [-0.18, 1.24, 0.62], l: [-0.46, 1.28, -0.14], s: [-0.72, 0.52, 0.42], n: [0, 0.3, -0.94], tw: -0.5, ln: 0.32, cr: 0.2, rf: [-0.08, 0, 0.52], lf: [-0.24, 0, -0.2] }),
+    key(0.14, { h: [-0.06, 1.14, 0.7], l: [-0.5, 1.24, -0.26], s: [-0.5, 0.45, 0.72], n: [0, 0.45, -0.88], tw: -0.35, ln: 0.32, cr: 0.19, rf: [-0.08, 0, 0.52], lf: [-0.24, 0, -0.2] }), key(0.45, {}),
+  ],
+  // Table tennis backhand: in front of the stomach, all elbow and wrist.
+  ttback: [
+    key(-0.42, { h: [0.04, 1.1, 0.4], l: [-0.32, 1.1, 0.34], s: [-0.7, 0.3, 0.4], n: [0, 0, -0.95], tw: -0.2, ln: 0.3, cr: 0.18, rf: [0.26, 0, 0.04], lf: [-0.26, 0, 0.02] }),
+    key(-0.12, { h: [-0.04, 1.0, 0.26], l: [-0.34, 1.1, 0.28], s: [-0.8, -0.2, 0.05], n: [0, -0.35, -0.9], tw: -0.35, ln: 0.32, cr: 0.22, rf: [0.26, 0, 0.06], lf: [-0.28, 0, 0.02] }),
+    key(0, { h: [-0.04, 1.14, 0.52], l: [-0.36, 1.12, 0.24], s: [-0.78, 0.3, 0.52], n: [0, -0.3, -0.95], tw: -0.12, ln: 0.3, cr: 0.17, rf: [0.26, 0, 0.06], lf: [-0.28, 0, 0.02] }),
+    key(0.1, { h: [0.18, 1.34, 0.58], l: [-0.36, 1.12, 0.22], s: [0.2, 0.6, 0.75], n: [0, -0.7, -0.6], tw: 0.1, ln: 0.26, cr: 0.13, rf: [0.26, 0, 0.06], lf: [-0.28, 0, 0.02] }), key(0.42, {}),
+  ],
+  push: [
+    key(-0.36, { h: [0.2, 1.2, 0.36], l: [-0.32, 1.1, 0.3], s: [0.5, 0.65, 0.4], n: [0, 0.6, 0.8], ln: 0.32, cr: 0.17, tw: 0.15 }),
+    key(-0.1, { h: [0.26, 1.18, 0.36], l: [-0.34, 1.1, 0.26], s: [0.6, 0.4, 0.45], n: [0, 0.8, 0.6], ln: 0.36, cr: 0.19, tw: 0.15, rf: [0.24, 0, 0.3], lf: [-0.2, 0, -0.1] }),
+    key(0, { h: [0.24, 1.08, 0.58], l: [-0.36, 1.1, 0.2], s: [0.55, 0.15, 0.78], n: [0, 0.85, 0.5], ln: 0.42, cr: 0.2, tw: 0.02, rf: [0.24, 0, 0.36], lf: [-0.2, 0, -0.12] }),
+    key(0.16, { h: [0.18, 1.06, 0.7], l: [-0.36, 1.1, 0.2], s: [0.3, 0.1, 0.94], n: [0, 0.95, 0.3], ln: 0.42, cr: 0.19, rf: [0.24, 0, 0.36], lf: [-0.2, 0, -0.12] }), key(0.45, {}),
+  ],
+  // Volleyball at the net: fingertips, the wrist cutting sideways, two hands sending it back over the head.
+  tip: [
+    key(-0.45, { h: [0.32, 1.42, -0.12], l: [-0.22, 1.62, 0.34], tw: 0.8, ln: -0.05, cr: 0.1 }), key(-0.18, { h: [0.32, 1.7, -0.16], l: [-0.2, 1.88, 0.34], tw: 0.7, ln: -0.1, cr: 0.04 }),
+    key(0, { h: [0.2, 2.08, 0.26], l: [-0.24, 1.3, 0.2], tw: 0.05, ln: 0.06, cr: -0.04 }), key(0.14, { h: [0.17, 2.0, 0.44], l: [-0.26, 1.14, 0.16], tw: -0.08, ln: 0.14, cr: 0 }), key(0.34, { h: [0.2, 1.5, 0.4], ln: 0.18, cr: 0.09 }), key(0.65, {}),
+  ],
+  cut: [
+    key(-0.45, { h: [0.36, 1.42, -0.12], l: [-0.22, 1.62, 0.34], tw: 0.9, ln: -0.05, cr: 0.1 }), key(-0.16, { h: [0.36, 1.74, -0.24], l: [-0.2, 1.88, 0.34], tw: 0.9, ln: -0.15, cr: 0.04 }),
+    key(0, { h: [0.24, 2.02, 0.2], l: [-0.26, 1.2, 0.14], tw: 0.25, ln: 0.1, sd: -0.1, cr: -0.03 }), key(0.1, { h: [0.5, 1.72, 0.36], l: [-0.3, 1.05, 0.05], tw: 0.35, ln: 0.2, sd: 0.1, cr: 0.03 }), key(0.28, { h: [0.55, 1.16, 0.2], l: [-0.32, 1.0, 0], tw: 0.3, ln: 0.3, cr: 0.12 }), key(0.62, {}),
+  ],
+  backset: [
+    key(-0.42, { h: [0.17, 1.58, 0.18], l: [-0.17, 1.58, 0.18], cr: 0.12 }), key(-0.1, { h: [0.13, 1.7, 0.12], l: [-0.13, 1.7, 0.12], ln: -0.12, cr: 0.17 }),
+    key(0, { h: [0.12, 1.86, 0.08], l: [-0.12, 1.86, 0.08], ln: -0.22, cr: 0.03 }), key(0.16, { h: [0.16, 2.0, -0.12], l: [-0.16, 2.0, -0.12], ln: -0.36, cr: -0.02 }), key(0.5, {}),
+  ],
   // Golf: the player stands beside the ball, so the shot goes to their left.
   address: [key(-1, { h: [0.05, 0.84, 0.3], l: [-0.02, 0.92, 0.27], s: [0.02, -0.95, 0.24], n: [-1, 0, 0], ln: 0.44, cr: 0.1, rf: [0.2, 0, 0], lf: [-0.2, 0, 0] })],
   putt: [
@@ -88,18 +200,18 @@ export const STROKES = {
   archer: [key(-1, { h: [0.2, 1.18, 0.5], l: [0.02, 1.08, 0.36], s: [-0.25, 0.95, 0.1], n: [0, 0, 1], tw: -0.45, ln: 0.05, cr: 0.04, rf: [0.12, 0, 0.2], lf: [-0.12, 0, -0.2] })],
   draw: [key(-1, { h: [0.13, 1.5, 0.66], l: [-0.06, 1.52, 0.1], s: [0, 1, 0], n: [0, 0, 1], tw: -0.95, ln: 0.0, cr: 0.03, rf: [0.12, 0, 0.24], lf: [-0.12, 0, -0.24] })],
   loose: [key(-1, { h: [0.15, 1.46, 0.66], l: [-0.3, 1.5, -0.16], s: [0, 0.97, 0.2], n: [0, 0, 1], tw: -1.05, ln: -0.03, cr: 0.03, rf: [0.12, 0, 0.24], lf: [-0.12, 0, -0.24] })],
-  // Pillows are swung with both hands.
-  whackflat: [key(-0.14, { h: [0.5, 1.25, -0.1], l: [0.32, 1.3, 0.06], s: [0.6, 0.35, -0.7], tw: 1, ln: 0.1, cr: 0.12, rf: [0.24, 0, -0.2], lf: [-0.2, 0, 0.22] }), key(0, { h: [0.2, 1.25, 0.52], l: [0.08, 1.22, 0.5], s: [0.45, 0.05, 0.9], tw: 0, ln: 0.26, cr: 0.12, rf: [0.22, 0, -0.2], lf: [-0.2, 0, 0.26] }), key(0.12, { h: [-0.3, 1.25, 0.34], l: [-0.36, 1.2, 0.26], s: [-0.9, 0.1, 0.1], tw: -0.95, ln: 0.26, cr: 0.12 }), key(0.42, {})],
-  whackback: [key(-0.14, { h: [-0.3, 1.25, 0.08], l: [-0.48, 1.25, -0.08], s: [-0.6, 0.35, -0.7], tw: -1, ln: 0.1, cr: 0.12, rf: [0.2, 0, 0.22], lf: [-0.24, 0, -0.2] }), key(0, { h: [-0.06, 1.25, 0.52], l: [-0.2, 1.22, 0.5], s: [-0.45, 0.05, 0.9], tw: 0, ln: 0.26, cr: 0.12, rf: [0.2, 0, 0.26], lf: [-0.22, 0, -0.2] }), key(0.12, { h: [0.38, 1.25, 0.32], l: [0.26, 1.2, 0.36], s: [0.9, 0.1, 0.1], tw: 0.95, ln: 0.26, cr: 0.12 }), key(0.42, {})],
-  whackspin: [key(-0.2, { h: [0.5, 1.2, 0.02], l: [0.3, 1.2, 0.16], s: [0.98, 0.05, 0.1], tw: 0.7, ln: 0.12, cr: 0.2 }), key(0, { h: [0.42, 1.2, 0.42], l: [0.26, 1.2, 0.4], s: [0.9, 0.05, 0.4], tw: 0.2, ln: 0.16, cr: 0.18, rf: [0.3, 0, 0], lf: [-0.3, 0, 0] }), key(0.4, { h: [0.42, 1.24, 0.42], l: [0.26, 1.24, 0.4], s: [0.9, 0.1, 0.4], tw: 0, ln: 0.14, cr: 0.14 }), key(0.65, {})],
-  whackguard: [key(-1, { h: [0.17, 1.3, 0.42], l: [-0.13, 1.18, 0.44], s: [-0.45, 0.88, 0.14], n: [0, 0, 1], ln: 0.24, cr: 0.17, rf: [0.24, 0, -0.18], lf: [-0.2, 0, 0.2] })],
-  whackfull: [key(-1, { h: [0.4, 1.5, -0.24], l: [0.2, 1.5, -0.14], s: [0.35, 0.5, -0.8], tw: 0.8, ln: -0.1, cr: 0.16, rf: [0.26, 0, -0.22], lf: [-0.22, 0, 0.24] })],
-  hang: [key(-1, { h: [0.26, 1.78, 0.28], l: [-0.26, 1.78, 0.28], s: [0.2, 0.2, 0.9], ln: 0.1, cr: -0.03, rf: [0.12, 0.02, -0.14], lf: [-0.12, 0.12, -0.02] })],
-  climb: [key(-0.1, { h: [0.24, 0.6, 0.5], l: [-0.24, 0.6, 0.5], ln: 1.0, cr: 0.4, rf: [0.2, 0.2, 0.3], lf: [-0.16, 0, -0.4] }), key(0.25, { ln: 0.5, cr: 0.2, rf: [0.2, 0, 0.2], lf: [-0.2, 0, -0.2] }), key(0.5, {})],
   lunge: [key(-0.1, { h: [0.6, 0.62, 0.42], l: [-0.42, 0.7, -0.2], s: [0.7, -0.1, 0.7], ln: 0.62, cr: 0.36, rf: [0.5, 0, 0.55], lf: [-0.34, 0, -0.62] }), key(0.15, { h: [0.66, 0.5, 0.5], l: [-0.46, 0.55, -0.1], s: [0.7, 0.3, 0.6], ln: 0.78, cr: 0.46, rf: [0.54, 0, 0.6], lf: [-0.36, 0.04, -0.7] }), key(0.7, { ln: 0.35, cr: 0.3, rf: [0.25, 0, 0.2], lf: [-0.25, 0, -0.2] }), key(1, {})],
   lungeback: [key(-0.1, { h: [-0.5, 0.62, 0.45], l: [-0.5, 0.5, -0.1], s: [-0.8, -0.1, 0.6], tw: -0.5, ln: 0.62, cr: 0.36, rf: [0.34, 0, -0.62], lf: [-0.5, 0, 0.55] }), key(0.15, { h: [-0.56, 0.52, 0.52], l: [-0.5, 0.42, 0], s: [-0.8, 0.3, 0.5], tw: -0.5, ln: 0.78, cr: 0.46, rf: [0.36, 0.04, -0.7], lf: [-0.54, 0, 0.6] }), key(0.7, { ln: 0.35, cr: 0.3, rf: [0.25, 0, -0.2], lf: [-0.25, 0, 0.2] }), key(1, {})],
-  whackover: [key(-0.2, { h: [0.1, 1.95, -0.06], l: [-0.06, 1.95, -0.04], s: [0, 0.35, -0.93], ln: -0.22, cr: -0.02 }), key(0, { h: [0.08, 1.42, 0.56], l: [-0.06, 1.4, 0.55], s: [0, 0.2, 0.98], ln: 0.42, cr: 0.14, rf: [0.2, 0, -0.24], lf: [-0.18, 0, 0.32] }), key(0.12, { h: [0.06, 0.86, 0.5], l: [-0.06, 0.86, 0.48], s: [0, -0.7, 0.7], ln: 0.66, cr: 0.24, rf: [0.2, 0, -0.24], lf: [-0.18, 0, 0.32] }), key(0.5, {})],
-  whackunder: [key(-0.18, { h: [0.36, 0.72, -0.12], l: [0.22, 0.78, 0], s: [0.3, -0.6, -0.72], tw: 0.7, ln: 0.42, cr: 0.32 }), key(0, { h: [0.14, 1.12, 0.56], l: [0.02, 1.12, 0.54], s: [0, 0.45, 0.88], tw: 0, ln: 0.12, cr: 0.08 }), key(0.13, { h: [-0.1, 1.9, 0.26], l: [-0.18, 1.86, 0.22], s: [-0.1, 0.97, -0.2], tw: -0.5, ln: -0.16, cr: -0.06 }), key(0.46, {})],
+  // The sword: one hand, high up, a fast flat arc.
+  cutright: [key(-0.1, { h: [-0.3, 1.62, 0.22], l: [-0.34, 1.02, 0.1], s: [-0.85, 0.45, -0.25], n: [0, 1, 0], tw: -0.8, ln: 0.02, cr: 0.12, rf: [0.24, 0, 0.12], lf: [-0.22, 0, -0.1] }), key(0, { h: [0.08, 1.76, 0.56], l: [-0.4, 1.12, 0.02], s: [0, 0.62, 0.78], n: [0, 1, 0], tw: 0, ln: 0.12, cr: 0.03 }), key(0.13, { h: [0.55, 1.66, 0.26], l: [-0.44, 1.18, -0.1], s: [0.92, 0.3, 0.1], n: [0, 1, 0], tw: 0.75, ln: 0.06, cr: 0.06 }), key(0.32, { h: [0.52, 1.3, 0.1], s: [0.8, 0.2, -0.5], tw: 0.55, cr: 0.1 }), key(0.62, {})],
+  cutleft: [key(-0.1, { h: [0.55, 1.62, 0.06], l: [-0.34, 1.1, 0.2], s: [0.85, 0.45, -0.3], n: [0, 1, 0], tw: 0.8, ln: 0.02, cr: 0.12, rf: [0.24, 0, -0.1], lf: [-0.22, 0, 0.12] }), key(0, { h: [0.14, 1.76, 0.56], l: [-0.42, 1.12, 0], s: [0, 0.62, 0.78], n: [0, 1, 0], tw: 0, ln: 0.12, cr: 0.03 }), key(0.13, { h: [-0.32, 1.64, 0.4], l: [-0.46, 1.0, -0.12], s: [-0.92, 0.3, 0.1], n: [0, 1, 0], tw: -0.75, ln: 0.08, cr: 0.06 }), key(0.32, { h: [-0.3, 1.24, 0.3], s: [-0.8, 0, -0.4], tw: -0.55, cr: 0.1 }), key(0.62, {})],
+  cutdown: [key(-0.1, { h: [0.2, 2.02, -0.08], l: [-0.3, 1.4, 0.3], s: [0.05, 0.6, -0.8], n: [1, 0, 0], tw: 0.3, ln: -0.14, cr: -0.03 }), key(0, { h: [0.13, 1.78, 0.56], l: [-0.36, 1.1, 0.1], s: [0, 0.6, 0.8], n: [1, 0, 0], tw: 0, ln: 0.14, cr: 0.05, rf: [0.2, 0, 0.3], lf: [-0.18, 0, -0.2] }), key(0.13, { h: [0.06, 1.06, 0.56], l: [-0.4, 1.0, -0.1], s: [-0.08, -0.45, 0.88], n: [1, 0, 0], tw: -0.25, ln: 0.42, cr: 0.17, rf: [0.2, 0, 0.36], lf: [-0.18, 0, -0.24] }), key(0.34, { h: [0.08, 0.96, 0.42], s: [-0.1, -0.5, 0.8], ln: 0.3, cr: 0.13 }), key(0.64, {})],
+  cutup: [key(-0.1, { h: [0.24, 0.8, 0.2], l: [-0.34, 1.05, 0.2], s: [0.1, -0.7, 0.4], n: [1, 0, 0], tw: 0.35, ln: 0.36, cr: 0.27, rf: [0.22, 0, 0.26], lf: [-0.2, 0, -0.2] }), key(0, { h: [0.14, 1.5, 0.6], l: [-0.4, 1.1, 0], s: [0, 0.35, 0.93], n: [1, 0, 0], tw: 0, ln: 0.1, cr: 0.05 }), key(0.13, { h: [0.08, 2.04, 0.16], l: [-0.42, 1.2, -0.12], s: [0, 0.95, -0.2], n: [1, 0, 0], tw: -0.25, ln: -0.12, cr: -0.05 }), key(0.32, { h: [0.16, 1.8, 0.1], s: [0, 0.7, -0.6], ln: -0.04, cr: 0.04 }), key(0.62, {})],
+  // The rope: both hands on it, heels in the ground.
+  grip: [key(-1, { h: [0.1, 1.06, 0.36], l: [-0.05, 1.03, 0.56], ln: -0.2, cr: 0.2, rf: [0.17, 0, 0.12], lf: [-0.16, 0, 0.46], tw: -0.25 })],
+  heave: [key(-0.14, { h: [0.1, 1.08, 0.5], l: [-0.05, 1.06, 0.72], ln: 0.16, cr: 0.2, rf: [0.17, 0, 0.12], lf: [-0.16, 0, 0.46], tw: -0.1 }), key(0.02, { h: [0.12, 1.04, 0.28], l: [-0.05, 1.0, 0.48], ln: -0.42, cr: 0.33, rf: [0.17, 0, 0.2], lf: [-0.16, 0, 0.56], tw: -0.42 }), key(0.16, { h: [0.14, 1.02, 0.14], l: [-0.04, 0.98, 0.34], ln: -0.6, cr: 0.42, rf: [0.18, 0, 0.24], lf: [-0.17, 0, 0.6], tw: -0.55 }), key(0.52, { h: [0.1, 1.06, 0.36], l: [-0.05, 1.03, 0.56], ln: -0.2, cr: 0.2, rf: [0.17, 0, 0.12], lf: [-0.16, 0, 0.46], tw: -0.25 })],
+  dug: [key(-1, { h: [0.1, 0.86, 0.32], l: [-0.05, 0.84, 0.52], ln: -0.46, cr: 0.45, rf: [0.2, 0, 0.34], lf: [-0.19, 0, 0.62], tw: -0.35 })],
+  trip: [key(0, { h: [0.36, 1.2, 0.3], l: [-0.4, 1.25, 0.28], ln: -0.4, cr: 0.3, rf: [0.2, 0.2, 0.5], lf: [-0.2, 0, 0.2] }), key(0.2, { h: [0.44, 0.62, -0.2], l: [-0.44, 0.62, -0.2], ln: -0.42, cr: 0.6, rf: [0.22, 0.12, 0.66], lf: [-0.22, 0.06, 0.6] }), key(0.62, { h: [0.4, 0.56, -0.18], l: [-0.4, 0.56, -0.18], ln: -0.34, cr: 0.6, rf: [0.22, 0.04, 0.64], lf: [-0.22, 0.02, 0.58] }), key(0.92, { h: [0.12, 0.98, 0.36], l: [-0.08, 0.98, 0.5], ln: 0.1, cr: 0.3, rf: [0.17, 0, 0.12], lf: [-0.16, 0, 0.4] })],
   kick: [
     key(-0.24, { h: [0.42, 1.18, -0.24], l: [-0.52, 1.36, 0.2], tw: 0.35, ln: -0.05, cr: 0.08, rf: [0.16, 0.44, -0.62], lf: [-0.17, 0, 0.12] }),
     key(-0.08, { h: [0.4, 1.12, 0], l: [-0.56, 1.36, 0.05], tw: 0.15, ln: 0.12, cr: 0.11, rf: [0.14, 0.2, -0.3], lf: [-0.17, 0, 0.12] }),
@@ -124,12 +236,25 @@ export const STROKES = {
 };
 /** Which body movement plays each named shot. */
 export function strokeFor(shot, sport, across) {
-  const side = across < -0.02 ? 'backhand' : 'forehand';
-  if (sport === 'volleyball') return /spike|roll|tip|serve/.test(shot) ? 'overhead' : shot === 'set' ? 'set' : 'dig';
-  if (shot.includes('serve')) return sport === 'tennis' ? 'overhead' : sport === 'table' ? side : 'serve';
-  if (sport === 'badminton') return /smash|clear|drop|kill/.test(shot) ? 'overhead' : shot === 'block' ? 'defend' : /drive|push/.test(shot) ? side : 'under';
-  if (sport === 'tennis' && shot === 'smash') return 'overhead';
-  return side;
+  if (sport === 'volleyball') return /serve|spike|roll|rainbow/.test(shot) ? 'overhead' : shot === 'cut shot' ? 'cut' : /^(tip|poke|dump)/.test(shot) ? 'tip' : shot === 'back set' ? 'backset' : / set$|overhead pass/.test(shot) ? 'set' : 'dig';
+  const back = shot.includes('serve') ? across < -0.02 : shot.startsWith('backhand'), name = (f, b) => back ? b : f;
+  if (shot.includes('serve')) return sport === 'tennis' ? 'overhead' : sport === 'table' ? name('forehand', 'ttback') : 'serve';
+  if (shot.startsWith('round')) return 'around';
+  if (sport === 'badminton') {
+    if (/smash|clear|kill/.test(shot) || (/drop/.test(shot) && !/spin/.test(shot))) return name('overhead', 'bhover');
+    if (/net shot/.test(shot)) return name('netfore', 'netback'); if (/block/.test(shot)) return name('defend', 'bhdefend');
+    return /drive|push/.test(shot) ? name('forehand', 'backhand') : name('under', 'bhunder');
+  }
+  if (sport === 'tennis') return /smash/.test(shot) ? name('overhead', 'bhover') : /volley|block/.test(shot) ? name('volleyfore', 'volleyback') : /slice|drop/.test(shot) ? name('slicefore', 'sliceback') : /topspin|lob|rolled/.test(shot) ? name('topspin', 'twohand') : name('forehand', 'twohand');
+  return /chop|push|drop/.test(shot) ? name('push', 'sliceback') : /loop|lob/.test(shot) ? name('topspin', 'ttback') : name('forehand', 'ttback');
+}
+/** How to get ready for the ball that is coming. */
+export function readyFor(sport, plan, last) {
+  const back = plan.across < -0.02, y = plan.y;
+  if (sport === 'volleyball') return plan.attack ? 'overhead' : y > 1.6 && !/spike|serve/.test(last) ? 'set' : 'dig';
+  if (sport === 'badminton') return /smash|kill/.test(last) && y < 1.7 ? (back ? 'bhdefend' : 'defend') : y > 1.75 ? (back ? 'bhover' : plan.round ? 'around' : 'overhead') : y > 1.1 ? (back ? 'backhand' : 'forehand') : back ? 'bhunder' : 'under';
+  if (sport === 'tennis') return y > 1.8 ? (back ? 'bhover' : 'overhead') : plan.air ? (back ? 'volleyback' : 'volleyfore') : back ? 'twohand' : 'topspin';
+  return back ? 'ttback' : 'forehand';
 }
 /** Showing off. t: seconds since it began. Every one of them works standing still. */
 const SHOW = {
@@ -144,7 +269,7 @@ const SHOW = {
   facepalm: t => ({ h: [0.05, 1.6, 0.15], l: [-0.1, 1.08, 0.24], ln: 0.24, sd: Math.sin(t * 3.4) * 0.05, cr: 0.05, rf: [0.13, 0, 0], lf: [-0.13, 0, 0] }),
   faint: t => { const w = Math.min(1, t / 0.9); return { h: [0.3 + w * 0.2, 1.5, -0.1], l: [-0.3 - w * 0.2, 1.5, -0.1], ln: -0.12, cr: 0.02, sd: w < 1 ? Math.sin(t * 9) * 0.1 : 0, rf: [0.16, 0, 0], lf: [-0.16, 0, 0], drop: Math.min(1, Math.max(0, t - 0.75) / 0.5) ** 2 }; },
 };
-const WINNERS = ['bhangra', 'naagin', 'flex'], LOSERS = ['sad', 'kneel', 'facepalm', 'faint'], CALM = new Set([null, undefined, 'cheer', 'sad', 'bhangra', 'clap', 'fly', 'address', 'keeper', 'archer', 'serve', 'tossing', 'fallen']);
+const WINNERS = ['bhangra', 'naagin', 'flex'], LOSERS = ['sad', 'kneel', 'facepalm', 'faint'], CALM = new Set([null, undefined, 'cheer', 'sad', 'bhangra', 'clap', 'address', 'keeper', 'archer', 'serve', 'tossing', 'fallen']);
 const FIELDS3 = ['h', 'l', 's', 'n'], FIELDS1 = ['tw', 'ln', 'sd', 'cr'];
 function sample(list, t, feet) {
   let i = 0; while (i < list.length - 1 && t > list[i + 1].t) i++;
@@ -158,6 +283,7 @@ function sample(list, t, feet) {
   return o;
 }
 
+const PULLS = new Set(['grip', 'heave', 'dug']);
 export class Actor {
   constructor(p, { color, trim, sport, look, number, label, detail = 1 }) {
     const prop = { badminton: 'badminton', tennis: 'tennis', table: 'paddle' }[sport] ?? null;
@@ -178,7 +304,13 @@ export class Actor {
   }
   swing(kind, across) { if (this.strokeT(this.now) > 0.25 || !this.stroke) this.start(this.guess(kind, across), -0.13); }
   hit(shot, across, ball) { const name = strokeFor(shot, this.sport, across); this.start(name, -0.035); this.ball = ball; this.power = /smash|spike|kill/.test(shot); }
-  guess(kind, across) { return this.sport === 'volleyball' ? (kind === 'over' ? 'overhead' : 'dig') : kind === 'over' && this.sport === 'badminton' ? 'overhead' : kind === 'under' && this.sport === 'badminton' ? 'under' : across < -0.02 ? 'backhand' : 'forehand'; }
+  guess(kind, across) {
+    const back = across < -0.02;
+    if (this.sport === 'volleyball') return kind === 'over' ? 'overhead' : 'dig';
+    if (this.sport === 'badminton') return kind === 'over' ? (back ? 'bhover' : 'overhead') : kind === 'under' ? (back ? 'bhunder' : 'under') : back ? 'backhand' : 'forehand';
+    if (this.sport === 'tennis') return kind === 'over' ? (back ? 'sliceback' : 'slicefore') : back ? 'twohand' : 'topspin';
+    return back ? 'ttback' : 'forehand';
+  }
   start(name, t) { this.stroke = name; this.at = this.now - t; this.ball = null; }
   strokeT(now) { return now - this.at; }
 
@@ -208,7 +340,7 @@ export class Actor {
     if (p.anim) { name = p.anim.name; if (name === 'archer' && p.drawn !== null) name = 'draw'; else if (name === 'archer' && sim.t - (p.loose ?? -9) < 0.6) name = 'loose'; t = (sim.t - p.anim.at) / (sim.c ? sim.level.pace : 1); if (!p.anim.hold && STROKES[name] && t < STROKES[name][0].t - 0.06) name = null; } // still running in
     else if (sim.plan?.id === p.id && t > 0.3) { // get the racket back while the ball is on its way
       const left = sim.secondsTo(sim.plan.at); const pl = sim.plan;
-      if (left < 0.75) { name = this.sport === 'volleyball' ? (pl.attack ? 'overhead' : pl.y > 1.6 && !/spike|serve/.test(sim.lastShot) ? 'set' : 'dig') : this.sport === 'badminton' ? (/smash|kill/.test(sim.lastShot) ? 'defend' : pl.y > 1.75 ? 'overhead' : pl.y > 1.1 ? (pl.across < 0 ? 'backhand' : 'forehand') : 'under') : pl.across < 0 ? 'backhand' : 'forehand'; t = clamp(-left, -0.45, -0.18); }
+      if (left < 0.75) { name = readyFor(this.sport, pl, sim.lastShot ?? ''); t = clamp(-left, -0.45, -0.18); }
     } else if (sim.state === 'serve' && sim.server === p) { name = this.sport === 'tennis' || this.sport === 'volleyball' ? 'tossing' : 'serve'; t = -0.4; }
     if (!name && p.prop === 'putter' && speed < 0.6 && !p.done) { name = 'address'; t = 0; }
     if (this.coach) { // the tutorial: this player shows the movement again and again
@@ -218,27 +350,24 @@ export class Actor {
     const jumping = this.coach ? (this.coach.jump ? { t: t + 0.4, y: this.root.position.y } : null) : sim.c && p.jumpAt > 0 ? { t: (sim.t - p.jumpAt) / sim.level.pace, y: p.y } : null;
     let o;
     if (this.coach && name === 'run') { this.phase += dt * 15; const a = Math.sin(this.phase), up = f => Math.max(0, Math.cos(f)); o = { ...BASE, rf: [0.09, up(this.phase) * 0.32, a * 0.4 - 0.06], lf: [-0.09, up(this.phase + Math.PI) * 0.32, -a * 0.4 - 0.06], h: [0.24, 1.12 + 0.14 * Math.max(0, -a), 0.05 - a * 0.36], l: [-0.24, 1.12 + 0.14 * Math.max(0, a), 0.05 + a * 0.36], ln: 0.22, cr: 0.05, tw: a * 0.22 }; }
-    else if (p.tumble || (p.out && name === 'fallen')) { const f = now * 17 + p.index, a = Math.sin(f), b = Math.cos(f * 0.9); o = { ...BASE, h: [0.52 + a * 0.12, 1.45 + b * 0.35, 0.12 + a * 0.2], l: [-0.52 + b * 0.1, 1.4 - a * 0.35, 0.1 - b * 0.2], rf: [0.28, 0.12 + Math.max(0, a) * 0.3, 0.2 + b * 0.3], lf: [-0.28, 0.12 + Math.max(0, -a) * 0.3, -0.2 - b * 0.3], ln: a * 0.2, cr: 0.05 }; } // arms and legs everywhere
     else if (name === 'fallen') o = { ...BASE, h: [0.35, 0.75, -0.25], l: [-0.35, 0.75, -0.25], rf: [0.2, 0.1, 0.62], lf: [-0.2, 0.05, 0.6], ln: -0.35, cr: 0.62 };
-    else if (name === 'fly') o = this.fly(p, sim, now, feet);
     else if (name === 'steer') o = this.drive(p, now, sim);
     else if (name === 'point') o = { ...BASE, rf: feet.R, lf: feet.L, h: [0.22 + Math.sin(now * 1.6) * 0.2, 1.3 + Math.sin(now * 2.3) * 0.1, 0.52], l: [-0.24, 1.05, 0.2], ln: 0.08, cr: 0.05 };
     else if (name === 'bhangra') o = this.bhangra(now, feet);
     else if (name === 'cheer' || (sim.c && ((sim.state === 'point' && sim.pointTo === p.team && sim.stateT > 0.25) || (sim.state === 'over' && sim.winner === p.team)))) o = sim.state === 'over' ? this.bhangra(now, feet) : this.fist(now, feet);
     else if (name === 'dive') o = this.dive(p, t);
     else if (name === 'tossing') o = { ...BASE, rf: feet.R, lf: feet.L, h: [0.3, 1.0, 0.1], l: [-0.12, 1.15, 0.42], s: [0.2, 0.5, 0.8], ln: 0.06, cr: 0.04, plant: 0 };
-    else if (name && STROKES[name] && (t < 0.7 || (t < 1 && name.startsWith('lunge')) || name === 'address' || p.anim?.hold)) o = sample(STROKES[name], p.anim?.hold && t > 1 ? 1 : t, feet);
+    else if (name && STROKES[name] && (t < 0.7 || (t < 1 && (name === 'trip' || name.startsWith('lunge'))) || name === 'address' || p.anim?.hold)) o = sample(STROKES[name], p.anim?.hold && t > 1 ? 1 : t, feet);
     else { o = { ...BASE, rf: feet.R, lf: feet.L, plant: 0 }; if (this.live && now - this.live.at < 0.6) { const v = this.live.s; o.s = v; o.n = this.live.n; o.h = [0.26 + v[0] * 0.14, 1.06 + v[1] * 0.18, 0.36 + Math.min(0, v[2]) * 0.2]; } } // between shots the racket copies the phone
-    if (sim.guards && !this.coach && sim.guards(p)) o = { ...sample(STROKES[p.charge > 0.6 ? 'whackfull' : 'whackguard'], 0, feet), rf: speed > 0.4 ? feet.R : [0.24, 0, -0.18], lf: speed > 0.4 ? feet.L : [-0.2, 0, 0.2] };
     // Pumping arms while running with nothing else to do
-    if ((sprint || (solo && speed > 0.8)) && !this.coach && !p.tumble && !p.hang && !sim.guards?.(p) && !['steer', 'roll', 'fallen', 'fly'].includes(name) && (!name || t > 0.7 || p.anim == null)) {
+    if ((sprint || (solo && speed > 0.8)) && !this.coach && !['steer', 'roll', 'fallen'].includes(name) && (!name || t > 0.7 || p.anim == null)) {
       const a = Math.sin(this.phase), amp = clamp(speed / 5, 0.3, 1); o = { ...o, h: [0.24, 1.12 + 0.12 * Math.max(0, -a) * amp, 0.05 - a * 0.34 * amp], l: [-0.24, 1.12 + 0.12 * Math.max(0, a) * amp, 0.05 + a * 0.34 * amp], tw: a * 0.22 * amp, ln: 0.12 + 0.1 * amp, cr: 0.05 };
     }
     if (jumping) this.leap(o, jumping.t, jumping.y);
     // Showing off when there is time for it, and a different way of winning and losing for everybody
     let show = null, since = 0; const lost = sim.c && ((sim.state === 'point' && sim.pointTo !== null && sim.pointTo !== undefined && sim.pointTo !== p.team && sim.stateT > 0.3) || (sim.state === 'over' && sim.winner !== p.team)), over = sim.state === 'over', begun = p.anim?.at ?? sim.t - sim.stateT;
-    if (this.coach || p.tumble || p.hang || p.vehicle || speed > 0.7 || p.y > 0.05) { /* busy */ }
-    else if (this.emote && now - this.emote.at < 2.6 && (CALM.has(name) || t > 0.7) && !(sim.c && sim.state === 'rally') && !sim.guards?.(p)) { show = this.emote.kind; since = now - this.emote.at; }
+    if (this.coach || p.vehicle || speed > 0.7 || p.y > 0.05) { /* busy */ }
+    else if (this.emote && now - this.emote.at < 2.6 && (CALM.has(name) || t > 0.7) && !(sim.c && sim.state === 'rally')) { show = this.emote.kind; since = now - this.emote.at; }
     else if (over && name === 'bhangra') { show = WINNERS[p.index % 3]; since = sim.t - begun; }
     else if (over && (name === 'sad' || lost)) { show = LOSERS[(p.index + (sim.c ? 1 : 0)) % 4]; this.lostAt ??= now; since = now - this.lostAt; }
     else if (lost && sim.stateT < 2) { show = p.index % 2 ? 'facepalm' : 'sad'; since = sim.stateT; }
@@ -251,23 +380,15 @@ export class Actor {
     const fq = this.first ? 1 : ease(26, dt); c.rf = mix3(c.rf, o.rf, fq); c.lf = mix3(c.lf, o.lf, fq); this.first = false;
     const roll = o.roll ?? 0; this.roll += (roll - this.roll) * ease(14, dt); this.tip += ((o.tip ?? 0) - this.tip) * ease(10, dt); this.root.rotation.z = this.roll; this.root.rotation.x = this.tip; this.root.position.y += (o.lift ?? 0);
 
-    if (p.tumble) { // head over heels round the middle of the body
-      const k = clamp((sim.t - p.tumble.at) / p.tumble.len, 0, 1), a = p.tumble.way * -Math.PI * 2 * (1 - (1 - k) ** 1.6); this.root.rotation.x = a; const up = 0.95 * (1 - Math.cos(a)), off = -0.95 * Math.sin(a); this.root.position.y += up * 0.9; this.root.position.x += Math.sin(this.face) * off; this.root.position.z += Math.cos(this.face) * off;
-    }
     if (o.drop) { this.root.rotation.x = o.drop * 1.5; this.root.position.y += Math.sin(o.drop * Math.PI) * 0.12 + o.drop * 0.12; }
-    if (p.out && p.y < -0.9) { const a = (0.9 - p.y) * 0.8; this.root.rotation.x = -a; }
-    const spin = name === 'whackspin' && !this.coach ? clamp((t + 0.16) / 0.44, 0, 1) : 0; if (spin > 0 && spin < 1) this.root.rotation.y = this.face - spin * Math.PI * 2;
-    if (this.held === 'pillow' && this.human.prop) { // the pillow gives: it folds on a hit and springs back, and swells when charged
-      const s = sim.t - (p.struck ?? -9), f = s >= 0 && s < 0.5 ? Math.exp(-s * 7) * Math.cos(s * 26) : 0, big = p.big > 0 ? 1.45 : 1, ch = 1 + (p.charge ?? 0) * 0.22 + ((p.charge ?? 0) > 0.6 ? Math.sin(now * 30) * 0.03 : 0); this.human.prop.scale.set(big * ch * (1 + f * 0.34), big * ch * (1 - f * 0.3), big * ch * (1 + f * 0.45));
-    }
     // Meet the ball: near contact, carry the racket head to where the ball really was.
     let hand = c.h, left = c.l; const s = c.s, reach = this.human.prop?.reach ?? 0.06, near = this.ball && !p.anim ? Math.exp(-((t / 0.07) ** 2)) : 0;
     if (near > 0.02) {
-      const b = local({ x: this.ball.x - p.x, y: this.ball.y - p.y, z: this.ball.z - p.z }), two = name === 'dig' || name === 'set', n = Math.hypot(...s) || 1;
+      const b = local({ x: this.ball.x - p.x, y: this.ball.y - p.y, z: this.ball.z - p.z }), two = ['dig', 'set', 'backset'].includes(name), n = Math.hypot(...s) || 1;
       const from = two ? mix3(c.h, c.l, 0.5) : [c.h[0] + s[0] / n * reach, c.h[1] + s[1] / n * reach, c.h[2] + s[2] / n * reach], off = [0, 1, 2].map(i => clamp(b[i] - from[i], -0.5, 0.5) * near);
-      hand = c.h.map((v, i) => v + off[i]); if (two) left = c.l.map((v, i) => v + off[i]);
+      hand = c.h.map((v, i) => v + off[i]); if (two || name === 'twohand') left = c.l.map((v, i) => v + off[i]);
     }
-    const ball = p.kite && p.back === null ? { x: p.kite.x, y: p.kite.y, z: SKY.z } : p.ball && !p.ball.in ? p.ball : sim.ball, lookAt = ball && sim.state !== 'over' ? local({ x: ball.x - p.x, y: ball.y - 1.6 - p.y, z: ball.z - p.z }) : [0, 0, 1], ll = Math.hypot(...lookAt) || 1;
+    const ball = p.ball && !p.ball.in ? p.ball : sim.ball, lookAt = ball && sim.state !== 'over' ? local({ x: ball.x - p.x, y: ball.y - 1.6 - p.y, z: ball.z - p.z }) : [0, 0, 1], ll = Math.hypot(...lookAt) || 1;
     if (lookAt[2] < 0.1 * ll) lookAt[2] = 0.35 * ll;
     const string = this.human.prop?.userData.string; if (string) { // the string follows the drawing hand
       const { arrow, rest } = this.human.prop.userData, pull = name === 'draw' ? Math.min(1, (sim.t - (p.drawn ?? sim.t - 1)) / 0.5) : 0, z = rest - pull * 0.42; string.geometry.attributes.position.setZ(1, z); string.geometry.attributes.position.needsUpdate = true; arrow.visible = name !== 'loose' && (p.arrows ?? 1) > 0; arrow.position.z = z + 0.36; }
@@ -277,7 +398,7 @@ export class Actor {
     this.human.pose({
       pelvis: o.seat ? [0, o.seat, 0] : [(c.rf[0] + c.lf[0]) * 0.3 + clamp(mv[0] * 0.012, -0.05, 0.05), 0.95 - down + idle + (sprint ? Math.abs(Math.cos(this.phase)) * 0.04 * run : Math.abs(Math.sin(this.phase)) * 0.025 * run), (c.rf[2] + c.lf[2]) * 0.4 - down * 0.35 - Math.max(0, lean) * 0.06],
       lean, side: c.sd + clamp(mv[0] * 0.02, -0.12, 0.12), twist: c.tw, hands: { R: hand, L: left }, feet: { R: c.rf, L: c.lf }, footPitch: { R: pitch(c.rf), L: pitch(c.lf) },
-      shaft: s, face: c.n, look: lookAt, speed, grip: { R: this.human.prop && this.held !== 'gloves' ? 1 : name === 'dig' || name === 'set' ? 0.15 : 0.55, L: ['putter', 'pillow', 'bow'].includes(this.held) || name === 'steer' || name === 'fly' ? 1 : 0.35 },
+      shaft: s, face: c.n, look: lookAt, speed, grip: { R: (this.human.prop && this.held !== 'gloves') || PULLS.has(name) ? 1 : ['dig', 'set', 'backset', 'tip'].includes(name) ? 0.15 : 0.55, L: ['putter', 'bow'].includes(this.held) || name === 'steer' || PULLS.has(name) || name === 'twohand' ? 1 : 0.35 },
     });
   }
   /** Jump: sink and swing the arms, drive up, arch and tuck the heels, scissor through the hit, land softly. t in real seconds from take-off. */
@@ -297,11 +418,6 @@ export class Actor {
     this.lean = (this.lean ?? 0) + (clamp(side * 0.012 - bend * 0.16, -0.17, 0.17) - (this.lean ?? 0)) * 0.12; this.car.position.y = buzz; this.car.rotation.z = -this.lean; this.car.rotation.x = p.y > 0 ? clamp(p.vy * 0.03, -0.15, 0.2) : 0;
     this.root.rotation.y = -(p.face ?? 0) - clamp(side * 0.035, -0.3, 0.3) - (p.slide ?? 0) * 0.42 + spin; const honk = sim.t - (p.honk ?? -9) < 0.35;
     return { ...BASE, seat: 0.72 + buzz, rf: [0.17, 0.4, 0.46], lf: [-0.17, 0.4, 0.46], h: honk ? [0.1, 1.12, 0.52] : [0.25, 1.1, 0.47 - steer * 0.1], l: [-0.25, 1.1, 0.47 + steer * 0.1], ln: p.boost > 0 ? -0.12 : 0.1, sd: steer * 0.16, cr: 0 };
-  }
-  /** Kite flying: hands high on the string, tugging, leaning back on a yank. */
-  fly(p, sim, now, feet) {
-    const k = p.kite ?? { x: p.x, y: 9 }, side = clamp((k.x - p.x) * 0.02, -0.25, 0.25), since = sim.t - (p.yank ?? -9), y = since < 0.35 ? Math.sin(since / 0.35 * Math.PI) : 0, w = Math.sin(now * 6 + p.index * 2) * 0.05;
-    return { ...BASE, rf: feet.R, lf: feet.L, h: [0.1 + side, 1.62 + w - y * 0.5, 0.4 - y * 0.25], l: [-0.08 + side, 1.34 - w - y * 0.2, 0.36 - y * 0.1], ln: -0.1 - y * 0.22, cr: 0.05 + y * 0.1, tw: side, plant: 0 };
   }
   fist(now, feet) { const b = Math.abs(Math.sin(now * 8)); return { ...BASE, rf: feet.R, lf: feet.L, h: [0.3, 1.5 + b * 0.22, 0.22], l: [-0.28, 1.12, 0.3], s: [0.1, 1, 0.1], ln: 0.02, tw: -0.15, cr: 0.05 - b * 0.03, plant: 0 }; }
   bhangra(now) { // both arms up, bouncing, alternate knees

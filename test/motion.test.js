@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { poseFromAngles, headingOf, toPlayer, recentre, SwingDetector } from '../public/motion.js';
-import { Smoother, GuardPose, Calibrator, untilt } from '../public/motion.js';
+import { Smoother, Calibrator, untilt } from '../public/motion.js';
 import { Match, COURTS } from '../public/sim.js';
 import { aimFrom } from '../public/learn.js';
 import { Golf } from '../public/golf.js';
@@ -123,8 +123,4 @@ test('calibration finds the resting tilt and how hard this person swings', () =>
 test('a still hand is smoothed, a fast one is not held back', () => {
   const still = new Smoother(), fast = new Smoother(); let w = 0; for (let i = 0; i < 200; i++) { const v = still.feed([(i % 2 ? 1 : -1) * 0.05, 0, 1], 5, 1 / 60)[0]; if (i > 60) w = Math.max(w, Math.abs(v)); } assert.ok(w < 0.012, `${w}`);
   fast.feed([0, 0, 1], 0, 1 / 60); let v; for (let i = 0; i < 4; i++) v = fast.feed([1, 0, 0], 400, 1 / 60); assert.ok(v[0] > 0.97);
-});
-test('holding the phone upright is a shield, swinging through it is not', () => {
-  const g = new GuardPose(), out = []; for (let t = 0; t < 600; t += 16) { const r = g.feed(t, 20, 0.95); if (r !== null) out.push([r, t]); } assert.equal(out.length, 1); assert.ok(out[0][0] && out[0][1] < 300); assert.equal(g.feed(620, 20, 0.2), false);
-  const h = new GuardPose(); for (let t = 0; t < 600; t += 16) assert.equal(h.feed(t, 400, 0.95), null);
 });
