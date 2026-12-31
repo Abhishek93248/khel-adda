@@ -89,7 +89,7 @@ In the racket sports your player runs to the ball by itself. You choose when and
 - **Gully golf** point to aim, swing up to putt; harder goes further. Everyone putts at once and balls can knock each other.
   Tap to use a gift: rocket, ghost ball, magnet or a flying chappal for someone else's ball.
   Coins are a point each, arrows on the grass are slopes, pale tiles are slippery, and railway gates open and close. The holes change every match.
-- **Takiya Fight** tilt to walk, swing to hit, tap to dodge. The more you are hit, the further you fly. The roof shrinks;
+- **Takiya Fight** tilt to walk, swing to hit, tap to dodge, hold the phone upright (or keep a finger down) to guard and charge. The more you are hit, the further you fly. The roof shrinks;
   the last one standing wins the round. Three hits in a row charge a Chakri, a tap just before a hit stuns the attacker,
   and each round brings its own trouble: wind, a charging bull or rain. Run when the pressure cooker whistles.
 - **Patang Baazi** point to fly the kite, cross a rival's string and swing hard to cut it, tap to dive away.
@@ -99,12 +99,21 @@ In the racket sports your player runs to the ball by itself. You choose when and
 - **Free kicks** from the second round a goal through a yellow ring counts twice, later there is wind, and after a loose save the first tap wins the ball.
 - **Racket sports** 2 players singles, 4 doubles, 3 is two against one ("Play again" rotates who is solo).
 - The other games are everyone for themselves. Only bowling and free kicks take turns.
+- **Power-ups** glowing balls give one in every game: speed, shield, double points, freeze and others. A coloured badge on
+  the scoreboard shows how long it lasts. Switch them off in the lobby for a plain match.
+- **Racket sports, more** a green ring means perfect timing. Good timing fills your energy; when full, tap for an ability
+  (thunder smash, slow motion, long reach, curve shot, speed). Keep a finger down while swinging to disguise the shot. Running costs stamina.
+- **Free kicks** swing before the run-up to change the kick: curler, knuckleball, chip or rocket.
 - **1 player** a computer player joins by itself. More can be added in the lobby.
 - *Auto* view splits the screen when people are on both sides, so everyone sees their own court from behind.
-- On the phone: **Re-aim** if shots drift sideways, **Swing** to change how hard you need to swing, **Use swipes** for
-  phones without motion, **Change look** for another character.
+- The first time, the phone is calibrated: hold it still, then swing three times. The button at the top right changes how
+  strongly it reacts to swings and tilting, turns vibration off, calibrates again or switches to swipes.
+- **I'm ready** on the phones starts the match when everybody has pressed it, **Rematch!** plays again. **Show off** plays an
+  emote, and in the lobby you can change person and outfit. **Re-aim** if shots drift sideways.
 - If a phone drops out, the match pauses until it returns, or the computer can take over.
 - Five commentators make fun of whoever deserves it, more so after three mistakes in a row. **Voice** turns them off.
+
+- **Graphics** is set per laptop: Auto gives way by itself when pictures come late; Low suits old laptops.
 
 Hold on tight, and leave space around you.
 
@@ -125,6 +134,10 @@ Hold on tight, and leave space around you.
     public/display.js  big-screen lobby and match flow
     public/scene.js    cameras, balls, effects
     public/arenas.js   venues and crowd
+    public/power.js    power-ups and abilities, aura.js shows them
+    public/style.js    emotes and outfits
+    public/surface.js  pictures of materials for the venues
+    public/art/        pictures of the games and characters for the lobby, taken in the game itself
     public/crowd.js    spectators, moved by the graphics card
     public/kit.js      pins, rickshaws, cows, kites, golf holes, targets, aiming marks
     public/human.js    the characters, each a single skinned mesh
@@ -132,3 +145,5 @@ Hold on tight, and leave space around you.
     public/audio.js    synthesised sounds and the dhol band
     public/animate.js  strokes, footwork, jumps, dives, celebrations
     test/              npm test
+
+Characters and materials come from others, see THIRD-PARTY.md.

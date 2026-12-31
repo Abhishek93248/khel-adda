@@ -268,11 +268,11 @@ const pollReaper = setInterval(() => {
 }, 1000);
 
 /* ---------- http ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.bin': 'application/octet-stream' };
 const VENDOR = new Set(['three.module.js', 'three.core.js']);
 
 function send(res, status, body, type = 'text/plain; charset=utf-8') {
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': /^(audio|image\/webp|application\/octet)/.test(type) ? 'public, max-age=86400' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   res.end(body);
 }
 
@@ -310,7 +310,7 @@ async function handle(req, res) {
     return send(res, 200, svg, TYPES['.svg']);
   }
   let file;
-  if (/^\/voice\/[a-z0-9]+-[a-z0-9]+\.mp3$/.test(url.pathname)) file = path.join(ROOT, 'public', url.pathname);
+  if (/^\/(voice\/[a-z0-9]+-[a-z0-9]+\.mp3|people\/[a-z]+(-[a-z]+)?\.(webp|bin)|(surface|art)\/[a-z]+(-[a-z]+)?\.webp)$/.test(url.pathname)) file = path.join(ROOT, 'public', url.pathname);
   else if (url.pathname.startsWith('/vendor/')) {
     const name = url.pathname.slice(8);
     if (!VENDOR.has(name)) return send(res, 404, 'not found');

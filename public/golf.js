@@ -1,5 +1,6 @@
 // Gully golf: everyone putts at the same time through silly holes. Balls knock each other about, gifts give powers.
 import { Contest, clamp } from './solo.js';
+import { POWERS, has, spend, give } from './power.js';
 
 export const CELL = 1.5, BALL = 0.13, CUP = 0.3;
 // . grass  s sand  w water  X block  ^v<> speed strip  T tee  O cup  A/B matka tunnel ends  o rubber bumper  g gift
@@ -14,14 +15,15 @@ export const HOLES = [
   { name: 'Railway Phaatak', par: 3, map: ['  .......  ', '  ...O...  ', '  .......  ', '  ..c.c..  ', '  .......  ', '  .......  ', '  .g...g.  ', '  .......  ', '  ...c...  ', '  .......  ', '  ...T...  '], movers: [{ kind: 'gate', cell: [5, 4.5], reach: 5.2, rate: 0.9 }, { kind: 'gate', cell: [5, 7.5], reach: 5.2, rate: 0.62 }] },
   { name: 'Hill Station', par: 4, map: [' .......... ', ' .O.......1 ', ' ......c..1 ', ' XXXXXX...1 ', '      ....1 ', '  ii......  ', '  ii3333g.  ', '  ii3333..  ', '  iic......', '  .....  oo', '  ..T..    '], movers: [{ kind: 'cow', cell: [7, 1.6], along: 'x', reach: 1.6, rate: 0.8 }] },
 ];
-export const GIFTS = { rocket: { name: 'Rocket', hint: 'Next shot goes twice as hard' }, ghost: { name: 'Bhoot ball', hint: 'Next shot passes through everything' }, magnet: { name: 'Magnet', hint: 'The hole pulls your ball in' }, chappal: { name: 'Flying chappal', hint: 'Whacks a rival ball away' } };
+export const GIFTS = { rocket: { name: 'Rocket', hint: 'Next shot goes twice as hard' }, ghost: { name: 'Bhoot ball', hint: 'Next shot passes through everything' }, magnet: { name: 'Magnet', hint: 'The hole pulls your ball in' }, chappal: { name: 'Flying chappal', hint: 'Whacks a rival ball away' }, freeze: { name: POWERS.freeze.name, hint: 'Freezes the other balls' }, confuse: { name: POWERS.confuse.name, hint: 'Turns their aim round' }, double: { name: POWERS.double.name, hint: 'Your points for this hole count twice' }, life: { name: POWERS.life.name, hint: 'Your next shot is free' } };
+const SHARED = ['freeze', 'confuse', 'double', 'life'];
 export class Golf extends Contest {
   constructor(o) { super(o); const rest = HOLES.slice(1); for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; } this.list = [HOLES[0], ...rest].slice(0, { short: 2, normal: 4, long: 8 }[o.length] ?? 4); /* an easy one first, then a different round every time */ this.at = -1; this.stats = { aces: 0, splash: {} }; this.next(); }
   next() {
     if (++this.at >= this.list.length) return this.finish(); const h = this.hole = this.list[this.at]; this.cols = Math.max(...h.map.map(r => r.length)); this.rows = h.map.length; this.grid = h.map.map(r => [...r.padEnd(this.cols)]);
     this.gifts = []; this.coins = []; this.bumps = []; this.pipe = {}; this.grid.forEach((r, j) => r.forEach((c, i) => { const p = this.spot(i, j); if (c === 'T') this.tee = p; if (c === 'O') this.cup = p; if (c === 'g') this.gifts.push({ ...p, off: -99 }); if (c === 'c') this.coins.push({ ...p, got: false }); if (c === 'o') this.bumps.push({ ...p, r: 0.42, hit: -9 }); if (c === 'A' || c === 'B') this.pipe[c] = p; }));
     this.movers = h.movers.map(m => ({ ...m, ...this.spot(...m.cell), x0: this.spot(...m.cell).x, z0: this.spot(...m.cell).z, a: 0, v: 0 })); this.flow(); this.bag = null; const n = this.players.length;
-    this.players.forEach((p, i) => { const x = this.tee.x + (i - (n - 1) / 2) * 0.5; Object.assign(p, { ball: { x, z: this.tee.z, vx: 0, vz: 0, y: BALL, in: false, fall: 0 }, from: [x, this.tee.z], strokes: 0, done: false, x, z: this.tee.z + 0.9, y: 0, side: 1, prop: 'putter', gift: null, power: null, hitAt: null, ready: 0, trail: [], px: 0, py: 0, botAt: this.t + 1 + this.rng() * 2, anim: null }); this.settle(p); });
+    this.players.forEach((p, i) => { const x = this.tee.x + (i - (n - 1) / 2) * 0.5; Object.assign(p, { ball: { x, z: this.tee.z, vx: 0, vz: 0, y: BALL, in: false, fall: 0 }, from: [x, this.tee.z], strokes: 0, done: false, x, z: this.tee.z + 0.9, y: 0, side: 1, prop: 'putter', gift: null, power: null, hitAt: null, ready: 0, trail: [], fx: {}, px: 0, py: 0, botAt: this.t + 1 + this.rng() * 2, anim: null }); this.settle(p); });
     this.wins = 0; this.go('ready'); this.emit('call', { text: `Hole ${this.at + 1}: ${h.name}. Par ${h.par}` });
   }
   spot(i, j) { return { x: (i + 0.5 - this.cols / 2) * CELL, z: (j + 0.5 - this.rows / 2) * CELL }; }
@@ -39,7 +41,7 @@ export class Golf extends Contest {
   /** Pointing right turns the shot to the right as seen on the screen, also when the shot comes back towards the viewer. */
   angle(p, x = p.px ?? 0) { if (Math.cos(p.base) < -0.2) x = -x; return p.base + Math.sign(x) * (Math.abs(x) < 0.05 ? 0 : (Math.abs(x) - 0.05) ** 1.25) * 1.9; }
   moving(p) { return Math.hypot(p.ball.vx, p.ball.vz) > 0.02 || p.ball.fall > 0; }
-  can(p) { return this.state === 'play' && !p.done && !this.moving(p) && p.hitAt === null && this.t > p.ready; }
+  can(p) { return this.state === 'play' && !p.done && !this.moving(p) && p.hitAt === null && this.t > p.ready && !has(this, p, 'freeze'); }
   task(id) {
     const p = this.player(id); if (p.done) return { title: p.ball.in ? `In the hole: ${p.strokes}` : 'Ball picked up', hint: 'Waiting for the others.' }; if (this.state === 'ready') return { title: this.hole.name, hint: 'Get ready.' }; if (this.state !== 'play') return { title: 'Hole finished', hint: '' };
     return this.can(p) ? { title: `Shot ${p.strokes + 1}`, hint: `Point to aim, swing to putt: gentle rolls short, hard goes far.${p.gift ? ` Tap to use: ${GIFTS[p.gift].name}.` : ''}`, act: true, mode: 'free' } : { title: 'Rolling…', hint: p.gift ? `Tap to use: ${GIFTS[p.gift].name}.` : 'Boxes give powers, coins give a point.', mode: 'free' };
@@ -49,6 +51,7 @@ export class Golf extends Contest {
   hit(p, angle, power) { p.shot = { angle, power }; p.hitAt = this.t + 0.16; this.act(p, 'putt', p.hitAt); this.emit('swing', { id: p.id, kind: 'under', power }); }
   tap(id) {
     const p = this.player(id); if (!p?.gift || this.state !== 'play' || p.done) return; const g = p.gift;
+    if (SHARED.includes(g)) { const rest = this.players.filter(q => q !== p && !q.done); give(this, p, g, rest); if (g === 'freeze') for (const q of rest) if (has(this, q, 'freeze')) { q.fx = { ...q.fx, freeze: this.t + 4 }; if (!q.ball.fall) q.ball.vx = q.ball.vz = 0; } if (g === 'confuse') for (const q of rest) if (has(this, q, 'confuse')) q.fx = { ...q.fx, confuse: this.t + 9 }; if (g === 'double') p.fx = { ...p.fx, double: this.t + 99 }; p.gift = null; return; }
     if (g === 'chappal') { const q = this.players.filter(q => q !== p && !q.done).sort((a, b) => this.togo(a) - this.togo(b))[0]; if (!q) return; const a = this.rng() * 7, v = 6 + this.rng() * 3; q.ball.vx += Math.cos(a) * v; q.ball.vz += Math.sin(a) * v; this.emit('whack', { id, to: q.id, x: q.ball.x, z: q.ball.z }); } else { if (p.power) return; p.power = g; this.emit('power', { id, g }); }
     p.gift = null;
   }
@@ -60,7 +63,7 @@ export class Golf extends Contest {
     if (this.state === 'result') { if (this.stateT > 3.4) this.next(); return; }
     const n = 4, h = dt / n; for (let i = 0; i < n; i++) this.physics(h);
     for (const p of this.players) {
-      if (p.hitAt !== null && this.t >= p.hitAt) { const v = this.speed(p.shot.power) * (p.power === 'rocket' ? 1.8 : 1), a = p.shot.angle, b = p.ball; b.vx = Math.sin(a) * v; b.vz = -Math.cos(a) * v; b.ghost = p.power === 'ghost'; b.magnet = p.power === 'magnet'; p.power = null; p.hitAt = null; p.strokes++; p.rolling = true; this.emit('putt', { id: p.id, power: p.shot.power, x: b.x, z: b.z }); }
+      if (p.hitAt !== null && this.t >= p.hitAt) { const v = this.speed(p.shot.power) * (p.power === 'rocket' ? 1.8 : 1), a = p.shot.angle, b = p.ball; b.vx = Math.sin(a) * v; b.vz = -Math.cos(a) * v; b.ghost = p.power === 'ghost'; b.magnet = p.power === 'magnet'; p.power = null; p.hitAt = null; if (!spend(this, p, 'life')) p.strokes++; p.rolling = true; this.emit('putt', { id: p.id, power: p.shot.power, x: b.x, z: b.z }); }
       if (p.rolling && !this.moving(p)) { p.rolling = false; p.ball.ghost = p.ball.magnet = false; if (' X'.includes(this.cell(p.ball.x, p.ball.z))) { p.ball.x = p.from[0]; p.ball.z = p.from[1]; } this.settle(p); p.ready = this.t + 0.25; p.botAt = this.t + 0.7 + this.rng() * 1.6; if (p.strokes >= 8) this.pick(p); else this.emit('ready', { id: p.id }); }
       if (p.bot && this.can(p) && this.t > p.botAt) { const b = p.ball, w = p.way, d = Math.hypot(w.x - b.x, w.z - b.z), cup = w === this.cup; if (p.gift && this.rng() < 0.6) this.tap(p.id); this.hit(p, p.base + this.gauss() * 0.075 * this.level, clamp((Math.sqrt(2 * 2.7 * (d + (cup ? 0.7 : 0.2))) - 2) / 11 * (1 + this.gauss() * 0.13 * this.level), 0.03, 1)); }
     }
@@ -69,7 +72,7 @@ export class Golf extends Contest {
   /** Players walk up behind their ball and line up the shot. */
   stand(dt) { for (const p of this.players) { const b = p.ball; if (p.done) { const i = p.index; this.walk(p, this.cup.x + 1.2 + (i % 2) * 0.8, this.cup.z - 0.8 + i * 0.7, dt, 5); p.face = Math.PI; continue; } if (this.moving(p) || p.hitAt !== null) { p.vx = p.vz = 0; continue; } const a = this.angle(p), x = b.x - Math.cos(a) * 0.42 - Math.sin(a) * 0.12, z = b.z - Math.sin(a) * 0.42 + Math.cos(a) * 0.12; this.walk(p, x, z, dt, 9); p.face = a + 1.35; } }
   pick(p) { p.done = true; p.ball.vx = p.ball.vz = 0; this.emit('picked', { id: p.id }); }
-  sink(p) { const b = p.ball; b.in = true; b.vx = b.vz = 0; b.x = this.cup.x; b.z = this.cup.z; b.y = -0.12; p.done = true; p.rolling = false; const first = this.wins++ === 0, n = Math.max(1, 7 + this.hole.par - 3 - (p.strokes - 1)) + (first ? 2 : 0); p.points += n; if (p.strokes === 1) this.stats.aces++; const u = p.strokes - this.hole.par; p.anim = { name: 'cheer', at: this.t, hold: true }; this.emit('sunk', { id: p.id, strokes: p.strokes, n, first, key: p.strokes === 1 ? 'ace' : u < 0 ? 'birdie' : u === 0 ? 'par' : 'bogey', x: b.x, z: b.z }); }
+  sink(p) { const b = p.ball; b.in = true; b.vx = b.vz = 0; b.x = this.cup.x; b.z = this.cup.z; b.y = -0.12; p.done = true; p.rolling = false; const first = this.wins++ === 0, n = Math.max(1, 7 + this.hole.par - 3 - (p.strokes - 1)) + (first ? 2 : 0), n2 = n * (spend(this, p, 'double') ? 2 : 1); p.points += n2; if (p.strokes === 1) this.stats.aces++; const u = p.strokes - this.hole.par; p.anim = { name: 'cheer', at: this.t, hold: true }; this.emit('sunk', { id: p.id, strokes: p.strokes, n: n2, first, key: p.strokes === 1 ? 'ace' : u < 0 ? 'birdie' : u === 0 ? 'par' : 'bogey', x: b.x, z: b.z }); }
   physics(h) {
     for (const p of this.players) {
       const b = p.ball; if (p.done) continue;
@@ -89,7 +92,7 @@ export class Golf extends Contest {
         else if (m.kind === 'fan') { this.knock(p, b, m.x, m.z, 0.28, 0.7, 0); for (let k = 0; k < 3; k++) { const a = m.a + k * 2.094, ux = Math.cos(a), uz = Math.sin(a), rx = b.x - m.x, rz = b.z - m.z, along = rx * ux + rz * uz, off = -rx * uz + rz * ux; if (along > 0 && along < m.reach && Math.abs(off) < BALL + 0.07) { const s = Math.sign(off) || 1, push = m.rate * 1.6 * along, rel = -b.vx * uz + b.vz * ux - push; b.x += -uz * s * (BALL + 0.07 - Math.abs(off)); b.z += ux * s * (BALL + 0.07 - Math.abs(off)); if (rel * s < 0) { b.vx -= -uz * rel * 1.6; b.vz -= ux * rel * 1.6; this.bonk(p, 'fan', m); } p.rolling = true; } } }
         else { const wx = m.kind === 'auto' ? 0.95 : 0.6, wz = m.kind === 'auto' ? 0.62 : 0.34, [hx, hz] = m.along === 'z' ? [wz, wx] : [wx, wz], nx = clamp(b.x, m.x - hx, m.x + hx), nz = clamp(b.z, m.z - hz, m.z + hz); let ox = b.x - nx, oz = b.z - nz, l = Math.hypot(ox, oz); if (l < BALL) { if (l < 1e-4) { ox = m.along === 'z' ? 0 : Math.sign(b.x - m.x) || 1; oz = m.along === 'z' ? Math.sign(b.z - m.z) || 1 : 0; l = 1e-4; b.x = m.along === 'z' ? b.x : m.x + ox * (hx + BALL); b.z = m.along === 'z' ? m.z + oz * (hz + BALL) : b.z; } else { ox /= l; oz /= l; b.x = nx + ox * BALL; b.z = nz + oz * BALL; } const mv = m.along === 'z' ? oz * m.v : ox * m.v, vn = b.vx * ox + b.vz * oz - mv; if (vn < 0) { b.vx -= ox * vn * 1.75; b.vz -= oz * vn * 1.75; p.rolling = true; this.bonk(p, m.kind, m); } } }
       for (const q of this.players) if (q.index > p.index && !q.done && !q.ball.fall) { const o = q.ball, dx = o.x - b.x, dz = o.z - b.z, l = Math.hypot(dx, dz); if (l > 0 && l < BALL * 2 && (this.stateT > 0.1)) { const nx = dx / l, nz = dz / l, rel = (b.vx - o.vx) * nx + (b.vz - o.vz) * nz, k = (BALL * 2 - l) / 2; b.x -= nx * k; b.z -= nz * k; o.x += nx * k; o.z += nz * k; if (rel > 0) { b.vx -= nx * rel * 0.96; b.vz -= nz * rel * 0.96; o.vx += nx * rel * 0.96; o.vz += nz * rel * 0.96; p.rolling = q.rolling = true; if (rel > 1) this.emit('clack', { id: p.id, to: q.id, hard: rel }); } } }
-      for (const g of this.gifts) if (this.t - g.off > 9 && !p.gift && Math.hypot(g.x - b.x, g.z - b.z) < 0.5) { g.off = this.t; const k = Object.keys(GIFTS); p.gift = k[Math.floor(this.rng() * k.length)]; this.emit('gift', { id: p.id, g: p.gift }); }
+      for (const g of this.gifts) if (this.t - g.off > 9 && !p.gift && Math.hypot(g.x - b.x, g.z - b.z) < 0.5) { g.off = this.t; const k = Object.keys(GIFTS).filter(q => this.powers || !SHARED.includes(q)); p.gift = k[Math.floor(this.rng() * k.length)]; this.emit('gift', { id: p.id, g: p.gift }); }
       if (this.pipe.A && c === 'A' && Math.hypot(this.pipe.A.x - b.x, this.pipe.A.z - b.z) < 0.42) { const v = Math.max(4, Math.hypot(b.vx, b.vz)); b.x = this.pipe.B.x; b.z = this.pipe.B.z; b.vx = v * 0.75; b.vz = v * 0.55; this.emit('pipe', { id: p.id }); }
     }
   }

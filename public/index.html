@@ -12,30 +12,31 @@
 <canvas id="view"></canvas>
 
 <main id="lobby">
-  <section id="joinCard">
-    <img id="qr" alt="QR code to join the game" width="300" height="300">
-    <p class="big">Scan to join</p>
-    <p id="link"></p>
-    <label id="netRow" hidden>Network <select id="net"></select></label>
-    <p class="note" id="note">Same Wi-Fi as this computer. Your phone will warn that the connection isn't private: choose Advanced (or Show Details), then continue.</p>
-    <div id="invite"><h2>Play on more laptops</h2><p id="screens"></p><div class="row"><input id="share" readonly aria-label="Link to this game"><button id="copy">Copy link</button></div>
-    <form id="watch" class="row"><label for="friend">This game: <b id="code"></b>. Join another:</label><input id="friend" maxlength="4" placeholder="CODE" autocomplete="off"><button>Go</button></form></div>
-  </section>
-  <section id="setup">
-    <h1>Khel Adda</h1>
-    <div id="games" role="group" aria-label="Choose a game"></div>
-    <div id="teams">
-      <div class="team" style="--c:#ff5d47"><h2><span>Red side</span><span>Players</span></h2><ul id="team0"></ul></div>
-      <div class="team" style="--c:#3f9bff"><h2><span>Blue side</span><span>&nbsp;</span></h2><ul id="team1"></ul></div>
-    </div>
+  <h1 class="logo">Khel Adda</h1>
+  <section id="feature">
+    <h2 id="gameName"></h2>
+    <p id="gameBlurb"></p>
     <div id="options">
       <label>Length <select id="target"></select></label>
       <label>Speed <select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="pro">Pro</option></select></label>
+      <label>Power-ups <select id="powers"><option value="on">On</option><option value="off">Off</option></select></label>
       <label id="viewRow">View <select id="viewMode"><option value="auto">Auto</option><option value="split">Split screen</option><option value="single">One camera</option></select></label>
+      <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
     </div>
-    <div class="row"><button id="start" class="primary" disabled>Start</button><button id="addBot">Add computer player</button><button id="how">How to play</button></div>
+    <div class="row"><button id="start" class="primary" disabled>Start</button><button id="how">How to play</button><button id="addBot">Add computer player</button></div>
     <p id="need" role="status"></p>
   </section>
+  <section id="joinCard">
+    <img id="qr" alt="QR code to join the game" width="230" height="230">
+    <p class="big">Scan to join</p>
+    <p id="link"></p>
+    <label id="netRow" hidden>Network <select id="net"></select></label>
+    <p class="note" id="note">Same Wi-Fi as this computer. If the phone warns that the connection isn't private, choose Advanced (or Show Details) and continue.</p>
+    <div id="invite"><h2>Play on more laptops</h2><p id="screens"></p><div class="row"><input id="share" readonly aria-label="Link to this game"><button id="copy">Copy link</button></div>
+    <form id="watch" class="row"><label for="friend">This game: <b id="code"></b>. Join another:</label><input id="friend" maxlength="4" placeholder="CODE" autocomplete="off"><button>Go</button></form></div>
+  </section>
+  <div id="teams" aria-label="Players"><ul id="team0" class="team"></ul><b id="vs" aria-hidden="true">vs</b><ul id="team1" class="team"></ul></div>
+  <div id="games" role="group" aria-label="Choose a game"></div>
 </main>
 
 <div id="hud" hidden>
@@ -46,6 +47,7 @@
   <section id="tryout" hidden><h2>Practice game</h2><p>Nothing counts yet. Try these:</p><ul id="tryList"></ul><button id="trySkip">Start the real match</button></section>
   <div id="power" hidden><i></i><b></b></div>
   <div id="shout"><p id="call" role="status"></p><div id="meme"><b></b><div><em></em><span></span></div></div></div>
+  <div id="wipe" hidden><div><b></b><span></span></div></div>
   <p id="speed"></p>
   <div id="tools"><button id="sound">Sound on</button><button id="tune">Music on</button><button id="voice">Voice on</button><button id="full">Full screen</button><button id="quit">End match</button></div>
 </div>
@@ -61,11 +63,16 @@
 </section>
 <button id="wake" hidden>Click for sound</button>
 
+<div id="intro" hidden aria-live="polite"><div class="cast"></div><b id="count"></b><div class="cast"></div></div>
+
 <div id="overlay" hidden>
   <div>
+    <p id="ovKicker" hidden></p>
     <h2 id="ovTitle"></h2>
+    <ol id="ovRows" hidden></ol>
     <p id="ovText"></p>
     <div class="row"><button id="ovMain" class="primary"></button><button id="ovAlt"></button></div>
+    <p id="ovUps"></p>
   </div>
 </div>
 <p id="offline" hidden>Lost contact with the game server. Reconnecting…</p>

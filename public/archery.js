@@ -1,5 +1,6 @@
 // Archery: everyone shoots at once, each at their own target. Point to aim, tap to draw and zoom in, tap again to shoot.
 import { Contest, clamp } from './solo.js';
+import { has, give, pick } from './power.js';
 
 export const BOW = { speed: 55, drop: 5, drift: 0.34, eye: 1.62, gap: 4.2 };
 const ENDS = [ // distance, wind (m/s), target and how much the wind changes while you aim
@@ -9,12 +10,12 @@ const ENDS = [ // distance, wind (m/s), target and how much the wind changes whi
 ];
 export const PRIZE = { every: 8, value: 15, r: 0.42 };
 export class Archery extends Contest {
-  constructor(o) { super(o); const list = { short: [0, 1, 2], normal: [0, 1, 8, 9, 5], long: [0, 1, 2, 8, 3, 9, 5, 7] }[o.length] ?? [0, 1, 8, 9, 5]; for (const p of this.players) Object.assign(p, { agni: 1, fire: false, streak: 0 }); this.prize = null; this.ends = list.map(i => ENDS[i]); this.end = -1; this.flying = []; this.stuck = []; this.stats = { bull: {} }; this.next(); }
+  constructor(o) { super(o); const list = { short: [0, 1, 2], normal: [0, 1, 8, 9, 5], long: [0, 1, 2, 8, 3, 9, 5, 7] }[o.length] ?? [0, 1, 8, 9, 5]; for (const p of this.players) Object.assign(p, { agni: 1, fire: false, streak: 0 }); this.prize = null; this.orb = null; this.orbAt = 4; this.ends = list.map(i => ENDS[i]); this.end = -1; this.flying = []; this.stuck = []; this.stats = { bull: {} }; this.next(); }
   next() {
     if (++this.end >= this.ends.length) return this.finish(); const e = this.now = this.ends[this.end], n = this.players.length; this.flying = []; this.stuck = []; this.gone = [];
     const way = this.rng() < 0.5 ? -1 : 1; this.windBase = way * e.wind * (0.75 + this.rng() * 0.5); this.wind = this.windBase;
     this.players.forEach((p, i) => { Object.assign(p, { x: (i - (n - 1) / 2) * BOW.gap, z: 0, y: 0, vx: 0, vz: 0, side: 1, prop: 'bow', arrows: 3, drawn: null, center: null, wait: 0, botAt: 0, last: null, sum: 0, trail: [], anim: { name: 'archer', at: this.t, hold: true } }); p.targets = this.targets(e, p.x); });
-    this.prize = null; this.prizeAt = 5 + this.rng() * 4; this.go('ready'); this.emit('call', { text: `${e.d} m. ${e.text}` });
+    this.orb = null; this.orbAt = 2 + this.rng() * 5; this.prize = null; this.prizeAt = 5 + this.rng() * 4; this.go('ready'); this.emit('call', { text: `${e.d} m. ${e.text}` });
   }
   targets(e, x) {
     if (e.kind === 'matka') return [-1.25, 0, 1.25].map((dx, i) => ({ kind: 'matka', x0: x + dx, x: x + dx, y: 1.55 + (i % 2) * 0.55, z: -e.d, r: 0.3, swing: 0.35 + i * 0.12, at: this.rng() * 6, value: [6, 10, 6][i] }));
@@ -34,7 +35,7 @@ export class Archery extends Contest {
     const t = this.t * 1.15 + p.index * 9; return { yaw: yaw + shake * (Math.sin(t * 1.7) + 0.6 * Math.sin(t * 3.1 + 1)), pitch: pitch + shake * (Math.cos(t * 1.3) + 0.6 * Math.sin(t * 2.7)) };
   }
   tap(id) {
-    const p = this.player(id); if (!p || this.state !== 'shoot' || !p.arrows || this.t < p.wait) return;
+    const p = this.player(id); if (!p || this.state !== 'shoot' || !p.arrows || this.t < p.wait || has(this, p, 'freeze')) return;
     if (p.drawn === null) { const a = this.angles(p); p.center = { x: p.px ?? 0, y: p.py ?? 0, ...a }; p.drawn = this.t; p.wait = this.t + 0.3; this.emit('draw', { id }); } else this.shoot(p, this.angles(p), Math.min(1, 0.6 + 0.4 * (this.t - p.drawn) / 0.8));
   }
   jump(id) { this.tap(id); }
@@ -51,24 +52,26 @@ export class Archery extends Contest {
   driftAt(d) { return 0.5 * BOW.drift * this.wind * (d / BOW.speed) ** 2; }
   step(dt) {
     this.wind = this.windBase * (1 + (this.now.gust ?? 0.08) * (Math.sin(this.t * 0.9) + 0.5 * Math.sin(this.t * 2.3)));
-    for (const p of this.players) for (const g of p.targets) { if (g.broken) continue; if (g.head || g.kind === 'scare') g.x = g.x0 + Math.sin(this.t * 0.8 + g.at) * g.swing; else if (g.wheel !== undefined) { const a = g.wheel + this.t * 1.05; g.x = g.x0 + Math.cos(a) * 0.95; g.y = g.y0 + Math.sin(a) * 0.95; } else if (g.kind === 'matka') g.x = g.x0 + Math.sin(this.t * 1.5 + g.at) * g.swing; else if (g.kind === 'balloon') { g.y = g.y0 + Math.sin(this.t * 1.2 + g.at) * 0.16; g.x = g.x0 + Math.sin(this.t * 0.8 + g.at) * 0.12 + this.wind * 0.03; } else if (g.slide) { const x = g.x0 + Math.sin(this.t * 0.8 + g.at) * g.slide; for (const s of this.stuck) if (s.g === g) s.x += x - g.x; g.x = x; } }
+    for (const p of this.players) p.clock = (p.clock ?? 0) + dt * (has(this, p, 'slow') ? 0.25 : 1);
+    for (const p of this.players) for (const g of p.targets) { if (g.broken) continue; if (g.head || g.kind === 'scare') g.x = g.x0 + Math.sin(p.clock * 0.8 + g.at) * g.swing; else if (g.wheel !== undefined) { const a = g.wheel + p.clock * 1.05; g.x = g.x0 + Math.cos(a) * 0.95; g.y = g.y0 + Math.sin(a) * 0.95; } else if (g.kind === 'matka') g.x = g.x0 + Math.sin(p.clock * 1.5 + g.at) * g.swing; else if (g.kind === 'balloon') { g.y = g.y0 + Math.sin(p.clock * 1.2 + g.at) * 0.16; g.x = g.x0 + Math.sin(p.clock * 0.8 + g.at) * 0.12 + this.wind * 0.03; } else if (g.slide) { const x = g.x0 + Math.sin(p.clock * 0.8 + g.at) * g.slide; for (const s of this.stuck) if (s.g === g) s.x += x - g.x; g.x = x; } }
     if (this.state === 'ready') { if (this.stateT > 2.4) { this.go('shoot'); this.emit('bell', {}); } return; }
     if (this.state === 'result') { if (this.stateT > 3.2) this.next(); return; }
     const q = this.prize; if (q) { q.x += q.vx * dt; q.y = 3.4 + Math.sin(this.t * 2.2) * 0.35; if (q.x * Math.sign(q.vx) > 11) this.prize = null; } else if (this.stateT > this.prizeAt) { const way = this.rng() < 0.5 ? 1 : -1; this.prize = { x: -way * 10, y: 3.4, z: -this.now.d * 0.72, vx: way * 3.4 }; this.prizeAt = this.stateT + PRIZE.every + this.rng() * 5; }
-    for (const a of this.flying) { const z = a.z; a.vy -= BOW.drop * dt; a.vx += BOW.drift * this.wind * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; if (this.prize && a.z <= this.prize.z && z > this.prize.z && Math.hypot(a.x - this.prize.x, a.y - this.prize.y) < PRIZE.r) { const p = a.p; a.scored = a.done = true; p.sum += PRIZE.value; p.points += PRIZE.value; p.last = PRIZE.value; this.emit('prize', { id: p.id, n: PRIZE.value, x: a.x, y: a.y, z: a.z }); this.prize = null; } else if (a.z <= -this.now.d && z > -this.now.d) this.land(a); else if (a.y < 0.02 || a.z < -this.now.d - 9) { a.done = true; this.stuck.push({ x: a.x, y: Math.max(0.02, a.y), z: a.z, vx: a.vx, vy: a.vy, vz: a.vz }); if (!a.scored) this.miss(a); } }
+    if (this.powers) { const o = this.orb; if (o) { o.x = o.x0 + Math.sin((this.t - o.t) * 0.7) * 1.3; if (this.t - o.t > 14) this.orb = null; } else if (this.stateT > this.orbAt) { const i = Math.floor(this.rng() * this.players.length), x = (i - (this.players.length - 1) / 2) * BOW.gap; this.orb = { what: pick(this.rng, ['double', 'magnet', 'slow', 'freeze', 'confuse']), x, x0: x, y: 2.75, z: -this.now.d * 0.62, k: 0.75, t: this.t }; this.orbAt = this.stateT + 15; } }
+    for (const a of this.flying) { const z = a.z; if (has(this, a.p, 'magnet') && !a.scored) { const g = a.p.targets.filter(g => !g.broken && (g.value ?? 1) > 0).sort((u, v) => Math.hypot(u.x - a.x, u.y - a.y) - Math.hypot(v.x - a.x, v.y - a.y))[0], left = (a.z + this.now.d) / -a.vz; if (g && left > 0.02 && Math.hypot(g.x - a.x - a.vx * left, g.y - a.y - a.vy * left) < 1.6) { a.vx += ((g.x - a.x) / left - a.vx) * Math.min(1, dt * 7); a.vy += ((g.y - a.y) / left + BOW.drop * left / 2 - a.vy) * Math.min(1, dt * 7); } } a.vy -= BOW.drop * dt; a.vx += BOW.drift * this.wind * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt; if (this.prize && a.z <= this.prize.z && z > this.prize.z && Math.hypot(a.x - this.prize.x, a.y - this.prize.y) < PRIZE.r) { const p = a.p; a.scored = a.done = true; p.sum += PRIZE.value; p.points += PRIZE.value; p.last = PRIZE.value; this.emit('prize', { id: p.id, n: PRIZE.value, x: a.x, y: a.y, z: a.z }); this.prize = null; } else if (this.orb && a.z <= this.orb.z && z > this.orb.z && Math.hypot(a.x - this.orb.x, a.y - this.orb.y) < 0.52) { const w = this.orb.what; this.orb = null; a.scored = true; a.p.arrows++; give(this, a.p, w); } else if (a.z <= -this.now.d && z > -this.now.d) this.land(a); else if (a.y < 0.02 || a.z < -this.now.d - 9) { a.done = true; this.stuck.push({ x: a.x, y: Math.max(0.02, a.y), z: a.z, vx: a.vx, vy: a.vy, vz: a.vz }); if (!a.scored) this.miss(a); } }
     this.flying = this.flying.filter(a => !a.done);
     for (const p of this.players) if (p.bot && p.arrows && this.stateT > 1.5 + p.index * 0.4 && this.t > p.botAt) this.think(p); else if (!p.bot && p.drawn !== null && this.t - p.drawn > 9) this.tap(p.id);
     if ((this.players.every(p => !p.arrows) && !this.flying.length && (this.quiet += dt) > 0.6) || this.stateT > 45) { this.go('result'); this.emit('end', { sums: this.players.map(p => p.sum) }); } else if (this.players.some(p => p.arrows) || this.flying.length) this.quiet = 0;
   }
   land(a) {
     const p = a.p, live = p.targets.filter(g => !g.broken).map(g => ({ g, off: Math.hypot(a.x - g.x, a.y - g.y) })).filter(o => o.off < o.g.r).sort((x, y) => x.off - y.off)[0]; if (!live) return;
-    const { g, off } = live, base = g.kind === 'board' ? Math.max(1, 10 - Math.floor(off / g.r * 10)) : g.value; p.streak = base >= 8 ? p.streak + 1 : 0; const extra = p.streak >= 2 ? Math.min(5, p.streak) : 0, n = base * (a.fire ? 2 : 1) + extra; a.scored = true; p.sum += n; p.points += n; if (g.kind === 'board') { a.done = true; this.stuck.push({ x: a.x, y: a.y, z: a.z + 0.12, vx: a.vx, vy: a.vy, vz: a.vz, g }); } else if (g.kind === 'scare') { a.done = true; g.ouch = this.t; this.stuck.push({ x: a.x, y: a.y, z: a.z + 0.12, vx: a.vx, vy: a.vy, vz: a.vz }); } else { g.broken = this.t; g.way = Math.sign(a.x - g.x) || 1; }
+    const { g, off } = live, base = g.kind === 'board' ? Math.max(1, 10 - Math.floor(off / g.r * 10)) : g.value; p.streak = base >= 8 ? p.streak + 1 : 0; const extra = p.streak >= 2 ? Math.min(5, p.streak) : 0, n = base * (a.fire ? 2 : 1) * (has(this, p, 'double') ? 2 : 1) + extra; a.scored = true; p.sum += n; p.points += n; if (g.kind === 'board') { a.done = true; this.stuck.push({ x: a.x, y: a.y, z: a.z + 0.12, vx: a.vx, vy: a.vy, vz: a.vz, g }); } else if (g.kind === 'scare') { a.done = true; g.ouch = this.t; this.stuck.push({ x: a.x, y: a.y, z: a.z + 0.12, vx: a.vx, vy: a.vy, vz: a.vz }); } else { g.broken = this.t; g.way = Math.sign(a.x - g.x) || 1; }
     if (base === 10) this.stats.bull[p.name] = (this.stats.bull[p.name] ?? 0) + 1; p.last = n; this.emit('arrow', { id: p.id, n, base, fire: a.fire, streak: extra, kind: g.kind, x: a.x, y: a.y, z: a.z });
   }
   miss(a) { a.p.last = 0; a.p.streak = 0; this.emit('arrow', { id: a.p.id, n: 0, kind: 'miss', x: a.x, y: a.y, z: a.z }); }
   think(p) {
     if (p.drawn === null) { if (p.agni && this.end >= this.ends.length - 2 && this.rng() < 0.4) p.fire = true; p.px = p.py = 0; this.tap(p.id); p.botAt = this.t + 1.1 + this.rng() * 1.4; return; }
-    const good = p.targets.filter(g => !g.broken && (g.value ?? 1) > 0), g = good[Math.floor(this.rng() * good.length)] ?? p.targets[0], d = this.now.d, off = 0.0085 * this.level, fly = d / BOW.speed, ahead = g.wheel !== undefined ? (() => { const a = g.wheel + (this.t + fly) * 1.05; return { x: g.x0 + Math.cos(a) * 0.95, y: g.y0 + Math.sin(a) * 0.95 }; })() : g;
+    const good = p.targets.filter(g => !g.broken && (g.value ?? 1) > 0), g = good[Math.floor(this.rng() * good.length)] ?? p.targets[0], d = this.now.d, off = 0.0085 * this.level, fly = d / BOW.speed, ahead = g.wheel !== undefined ? (() => { const a = g.wheel + ((p.clock ?? 0) + fly) * 1.05; return { x: g.x0 + Math.cos(a) * 0.95, y: g.y0 + Math.sin(a) * 0.95 }; })() : g;
     this.shoot(p, { yaw: Math.atan2(ahead.x - p.x - this.driftAt(d), d) + this.gauss() * off, pitch: Math.atan2(ahead.y - BOW.eye - this.dropAt(d), d) + this.gauss() * off }, 1); p.botAt = this.t + 1 + this.rng() * 1.6;
   }
   note() { return this.state === 'over' ? '' : `Target ${this.end + 1} of ${this.ends.length}, ${this.now.d} m`; }

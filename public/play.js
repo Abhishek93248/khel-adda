@@ -1,4 +1,7 @@
-import { poseFromAngles, headingOf, toPlayer, recentre, SwingDetector } from '/motion.js';
+import { poseFromAngles, headingOf, toPlayer, recentre, untilt, restOf, SwingDetector, Smoother, GuardPose, Calibrator } from '/motion.js';
+import { aimFrom } from '/learn.js';
+import { POWERS } from '/power.js';
+import { EMOTES, GEAR } from '/style.js';
 import { gesture } from '/gesture.js';
 
 const $ = id => document.getElementById(id);
@@ -11,14 +14,14 @@ if (!/^[a-f0-9]{32}$/.test(token || '')) {
 }
 $('name').value = store.get('racket.name') || '';
 
-const FEEL = [['soft', 1.35], ['normal', 1], ['hard', 0.75]];
-let feel = Math.max(0, FEEL.findIndex(f => f[0] === store.get('racket.feel')));
-if (!store.get('racket.feel')) feel = 1;
-const detector = new SwingDetector(FEEL[feel][1]);
+// How this phone is set up. Kept on the phone, so that everybody has their own.
+const num = (k, d) => { const v = parseFloat(store.get(k)); return v >= 0.5 && v <= 2 ? v : d; };
+let swingK = num('khel.swing', { soft: 1.35, hard: 0.75 }[store.get('racket.feel')] ?? 1), tiltK = num('khel.tilt', 1), rest = { tilt: 0, pitch: 0, ...(k => { try { return JSON.parse(k); } catch { return {}; } })(store.get('khel.rest')) }, buzzes = store.get('khel.buzz') !== 'off';
+const detector = new SwingDetector(swingK), smooth = { shaft: new Smoother(), normal: new Smoother() }, shield = new GuardPose();
 let name = '', joined = false, closed = false, touch = false, screen = 'join';
 let pose = null, heading = [0, 1], sawMotion = false, lastPoseSent = 0, info = { screen: 'lobby' };
 
-function show(id) { screen = id; for (const s of ['join', 'grip', 'racket']) $(s).hidden = s !== id; }
+function show(id) { screen = id; for (const s of ['join', 'grip', 'tune', 'racket']) $(s).hidden = s !== id; }
 
 /* ---------- connection: websocket, or polling if the phone refuses it ---------- */
 let ws = null, polling = false, outbox = [], retry = 0, everOpen = false;
@@ -72,7 +75,7 @@ function receive(m) {
   else if (m.t === 'err' && m.gone && joined && performance.now() - (lostSince ||= performance.now()) < 45000) status('Reconnecting…'); // the server restarted; the big screen will bring the room back
   else if (m.t === 'err') { closed = true; joined = false; fail(m.why); }
   else if (m.t === 'closed') { closed = true; status('Game closed', 'Scan the code again to rejoin.'); }
-  else if (m.t === 'state') { info = m; render(); }
+  else if (m.t === 'state') { info = m; render(); if (m.known === false && screen === 'racket') toGame({ t: 'ready', touch }); } // the big screen was reloaded and has forgotten us
   else if (m.t === 'cue') cue(m);
 }
 function fail(text) { show('join'); $('joinMsg').textContent = text; $('form').querySelector('button').disabled = false; }
@@ -92,21 +95,22 @@ function idle() {
   else if (info.screen === 'paused') status('Paused', 'A player lost connection.');
   else if (info.screen === 'wait') status('Next match', 'A match is running. You will be in the next one.');
   else if (info.screen === 'over') status(info.won ? 'You won!' : 'Good game', '');
-  else status("You're in", info.canStart ? (touch ? 'Start when everyone has joined.' : 'Try a swing now to see how it reads.') : info.need || 'Waiting for another player.');
+  else status("You're in", info.up ? 'The match starts when everybody is ready.' : info.canStart ? (touch ? 'Press the button when you are ready.' : 'Try a swing now to see how it reads.') : info.need || 'Waiting for another player.');
 }
 let shown = '', acting = false, notice = 0; // while a longer message is showing, state updates must not wipe it
 function render() {
   document.documentElement.style.setProperty('--team', info.color || '#1b6b5c');
   $('who').textContent = info.name || name;
   $('score').textContent = info.score || '';
-  $('go').hidden = !info.canStart;
-  $('go').textContent = info.screen === 'over' ? 'Play again' : 'Start';
+  const more = info.people > 1 ? ` (${info.ups}/${info.people})` : ''; $('go').hidden = !info.canStart && !info.up; $('go').textContent = info.up ? `Waiting for the others${more}` : (info.screen === 'over' ? 'Rematch!' : "I'm ready") + more; $('go').classList.toggle('waiting', !!info.up);
+  $('outfit').textContent = `Outfit: ${(GEAR.find(g => g[0] === info.gear) ?? GEAR[0])[1].toLowerCase()}`; const pw = info.screen === 'play' && info.ability; $('ability').hidden = !pw; if (pw) badge(info.ability); $('dial').hidden = !(acting2() && !touch && (info.learn ? ['tilt', 'point'].includes(info.learn.move) : info.task?.mode)); if (!info.task?.guard && shield.on) { shield.on = false; raise(false); }
   $('pick').hidden = !info.games;
   const l = info.learn; $('racket').classList.toggle('learn', !!l); $('move').hidden = !l; $('skip').hidden = !l && !info.practice; $('skip').textContent = l ? 'Skip tutorial' : 'Practice game. Start the real match'; $('meter').hidden = !l?.meter; if (l) { gesture($('move'), l.move, touch); if (l.n + l.title !== shown) { shown = l.n + l.title; power(0); buzz([30]); clearTimeout(cueTimer); notice = 0; } }
   if (info.games && document.activeElement !== $('game')) { if ($('game').length !== info.games.length) $('game').replaceChildren(...info.games.map(([id, n]) => new Option(n, id))); $('game').value = info.game; }
   if (info.task?.act && !acting) buzz([40, 50, 40]); acting = !!info.task?.act;
   if (performance.now() > notice) idle();
 }
+function badge(k) { const q = POWERS[k]; if (!q) return; $('ability').style.setProperty('--p', q.color); $('ability').querySelector('path').setAttribute('d', q.icon); }
 function flash(title, hint, ms) { clearTimeout(cueTimer); notice = performance.now() + ms - 20; status(title, hint); cueTimer = setTimeout(idle, ms); }
 function cue(m) {
   clearTimeout(nowTimer); $('racket').classList.remove('now');
@@ -118,9 +122,9 @@ function cue(m) {
     nowTimer = setTimeout(() => { status(swipes(m.text || 'Swing!'), ''); $('racket').classList.add('now'); nowTimer = setTimeout(idle, 380); }, Math.max(0, m.inSec * 1000 - 130));
   } else if (m.k === 'hit') { buzz(m.big ? [90] : m.quality > 0.7 ? [35] : [15, 30, 15]); thwack(m.big); if (m.big) { $('racket').classList.remove('big'); void $('racket').offsetWidth; $('racket').classList.add('big'); } flash(m.word ?? (m.quality > 0.85 ? 'Perfect' : m.quality > 0.55 ? 'Good' : 'Mistimed'), (m.big && m.kmh ? `${m.shot}, ${m.kmh} km/h` : m.shot) + (m.why ? `, ${m.why}` : ''), 1100); }
   else if (m.k === 'miss') flash('Missed', m.why ?? '', 800);
-  else if (m.k === 'say') { buzz(m.good ? [60, 60, 60] : [120]); flash(m.title, m.hint ?? '', m.ms ?? 1700); }
+  else if (m.k === 'say') { buzz(m.good ? [60, 60, 60] : [120]); flash(m.title, m.hint ?? '', m.ms ?? 1700); if (m.power) { badge(m.power); $('ability').hidden = false; clearTimeout(badge.timer); badge.timer = setTimeout(render, m.ms ?? 1700); } }
 }
-const buzz = p => { try { navigator.vibrate?.(p); } catch { /* unsupported */ } };
+const buzz = p => { if (!buzzes) return; try { navigator.vibrate?.(p); } catch { /* unsupported */ } };
 
 let audio = null;
 function thwack(hard) {
@@ -139,19 +143,29 @@ function onOrientation(e) {
   sawMotion = true;
   const now = performance.now(), gap = Math.min(0.1, (now - lastTurn) / 1000); lastTurn = now;
   if (screen === 'racket' && !touch && acting2()) heading = recentre(heading, pose, gap, { point: info.learn ? info.learn.move === 'point' : !!info.task?.mode, calm: rate < 60 });
-  if (screen === 'racket' && !touch && acting2() && now - lastPoseSent > 33) {
-    lastPoseSent = now;
-    const r = v => toPlayer(v, heading).map(x => Math.round(x * 100) / 100);
-    toGame({ t: 'pose', s: r(pose.shaft), n: r(pose.normal) });
+  if (screen === 'tune') { const got = tuner?.feed(now, rate, pose, heading); showTune(); if (got) tuned(got); return; }
+  if (screen !== 'racket' || touch) return;
+  const shaft = smooth.shaft.feed(untilt(toPlayer(pose.shaft, heading), rest.tilt, rest.pitch), rate, gap), normal = smooth.normal.feed(untilt(toPlayer(pose.normal, heading), rest.tilt, rest.pitch), rate, gap);
+  if (info.task?.guard && info.screen === 'play') { const on = shield.feed(now, rate, pose.shaft[2]); if (on !== null) raise(on); }
+  if (acting2() && now - lastPoseSent > 33) {
+    lastPoseSent = now; const r = v => v.map(x => Math.round(x * 100) / 100); toGame({ t: 'pose', s: r(shaft), n: r(normal), ...(tiltK !== 1 && { g: tiltK }) });
+    if (!$('dial').hidden) { const a = aimFrom(shaft, normal, tiltK), steer = info.learn ? info.learn.move === 'tilt' : !!info.task?.spring; turnDial($('dial'), steer ? a.steer : a.x, a.y, a.roll); }
   }
 }
+let lowering = 0;
+/** Shield up at once, but down a moment later: a swing out of the guard must still find it charged. */
+function raise(on) { clearTimeout(lowering); $('racket').classList.toggle('held', on); if (on) { buzz([15]); toGame({ t: 'guard', on }); } else lowering = setTimeout(() => toGame({ t: 'guard', on: false }), 380); }
+/** The movement indicator: a ball that rolls the way the phone leans or points. */
+function turnDial(el, x, y, roll) { el.firstElementChild.style.transform = `translate(${(x * 44).toFixed(1)}px, ${(-y * 44).toFixed(1)}px)`; el.lastElementChild.style.transform = `rotate(${(roll * 46).toFixed(1)}deg)`; }
 function onMotion(e) {
   const r = e.rotationRate;
-  if (!r || r.alpha === null || !pose || screen !== 'racket' || touch) return;
-  rate = Math.hypot(r.alpha, r.beta, r.gamma);
+  if (!r || r.alpha === null || !pose) return;
+  rate = Math.hypot(r.alpha, r.beta, r.gamma); if (screen !== 'racket' || touch) return;
+  if (performance.now() - pressedAt < 300) return detector.reset(); // reaching for a button is not a swing
   const s = detector.feed(performance.now(), rate, toPlayer(pose.shaft, heading), toPlayer(pose.normal, heading));
   if (s) swung(s);
 }
+let pressedAt = -9; for (const el of document.querySelectorAll('button, select')) el.addEventListener('pointerdown', () => { pressedAt = performance.now(); });
 /** A finished swing or swipe. */
 function swung(s) { toGame({ t: 'swing', ...s, touch }); if (info.screen === 'learn') power(s.power); else if (info.screen !== 'play') practice(s); }
 let lastSeen = null;
@@ -202,6 +216,18 @@ $('pad').addEventListener('pointermove', e => {
 for (const ev of ['pointerup', 'pointercancel']) $('pad').addEventListener(ev, e => { if (touch && start && !start.used && performance.now() - start.t0 < 280 && Math.hypot(e.clientX - start.x0, e.clientY - start.y0) < 16) tapped(); if (springy()) Object.assign(stick, { x: 0, y: 0, rest: 8 }); press(false); start = null; });
 
 /* ---------- buttons ---------- */
+/* ---------- calibration ---------- */
+let tuner = null;
+function startTune() { tuner = new Calibrator(); show('tune'); showTune(); }
+let tuneWas = '';
+function showTune() {
+  if (!tuner) return; const still = tuner.phase === 'still', key = tuner.phase + tuner.peaks.length; $('tuneDial').style.setProperty('--k', tuner.share.toFixed(2)); if (pose) { const h = tuner.heading ?? headingOf(pose), a = aimFrom(toPlayer(pose.shaft, h), toPlayer(pose.normal, h)); turnDial($('tuneDial'), a.roll, a.y, a.roll); }
+  if (key === tuneWas) return; tuneWas = key; if (tuner.peaks.length) buzz([40]); $('tuneStep').textContent = still ? 'Set up, 1 of 2' : 'Set up, 2 of 2'; $('tuneTitle').textContent = still ? 'Hold still, pointing at the screen' : `Swing ${tuner.need} times`; $('tuneText').textContent = still ? 'Hold it the way that feels comfortable. This becomes the middle.' : tuner.peaks.length ? `${tuner.peaks.length} of ${tuner.need}. Again!` : 'Your normal swing, as if hitting a ball. Hold on tight!';
+}
+function tuned(got) { heading = got.heading; rest = { tilt: got.tilt, pitch: got.pitch }; swingK = got.swing; store.set('khel.rest', JSON.stringify(rest)); store.set('khel.swing', swingK); store.set('khel.tuned', '1'); tuner = null; tuneWas = ''; label(); enterRacket(false); buzz([60, 60, 60]); flash('All set!', swingK > 1.15 ? 'Small swings will hit hard for you.' : swingK < 0.85 ? 'You swing hard, so the game expects big swings.' : 'Your swings read just right.', 2200); }
+$('tuneSkip').onclick = () => { tuner = null; tuneWas = ''; store.set('khel.tuned', '1'); enterRacket(false); };
+$('calibrate').onclick = () => { $('sheet').hidden = true; startTune(); };
+
 let motionOk = false, lock = null;
 async function keepAwake() { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* unsupported */ } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && joined) keepAwake(); });
@@ -222,27 +248,34 @@ $('form').addEventListener('submit', async e => {
 function enterRacket(useTouch) {
   touch = useTouch;
   if (!touch && pose) heading = headingOf(pose);
-  detector.reset();
+  detector.reset(); smooth.shaft.reset(); smooth.normal.reset();
   $('mode').textContent = touch ? 'Use motion' : 'Use swipes';
-  $('recentre').hidden = $('feel').hidden = touch;
+  $('recentre').hidden = $('swingRow').hidden = $('tiltRow').hidden = $('calibrate').hidden = touch;
   show('racket');
   render();
   toGame({ t: 'ready', touch });
 }
 $('aimed').onclick = () => {
-  if (motionOk && sawMotion) return enterRacket(false);
+  if (motionOk && sawMotion) { if (pose) heading = headingOf(pose); return store.get('khel.tuned') ? enterRacket(false) : startTune(); }
   enterRacket(true);
   notice = performance.now() + 6000;
   flash('Swipe to play', motionOk ? 'This phone is not reporting motion.' : 'Motion access is off. Reload and allow it to swing for real.', 6000);
 };
 $('useTouch').onclick = () => enterRacket(true);
-$('mode').onclick = () => touch ? show('grip') : enterRacket(true);
-$('recentre').onclick = () => { if (pose) heading = headingOf(pose); detector.reset(); flash('Aimed', 'That direction is now straight ahead.', 1200); };
-$('feel').onclick = () => { feel = (feel + 1) % 3; store.set('racket.feel', FEEL[feel][0]); detector.sensitivity = FEEL[feel][1]; label(); flash(FEEL[feel][0][0].toUpperCase() + FEEL[feel][0].slice(1) + ' swings', ['Small swings hit hard.', 'The standard setting.', 'You need big swings.'][feel], 1500); };
+$('mode').onclick = () => { $('sheet').hidden = true; touch ? show('grip') : enterRacket(true); };
+$('recentre').onclick = () => { if (pose) { heading = headingOf(pose); rest = restOf(toPlayer(pose.shaft, heading), toPlayer(pose.normal, heading)); store.set('khel.rest', JSON.stringify(rest)); } detector.reset(); flash('Aimed', 'That direction is now straight ahead.', 1200); };
+$('gearBtn').onclick = () => { $('sheet').hidden = false; label(); };
+$('sheetDone').onclick = () => { $('sheet').hidden = true; };
+$('swingK').oninput = () => { swingK = +$('swingK').value; store.set('khel.swing', swingK); label(); };
+$('tiltK').oninput = () => { tiltK = +$('tiltK').value; store.set('khel.tilt', tiltK); label(); };
+$('buzzOn').onchange = () => { buzzes = $('buzzOn').checked; store.set('khel.buzz', buzzes ? 'on' : 'off'); buzz([40]); };
+$('emotes').append(...Object.entries(EMOTES).map(([k, e]) => { const b = document.createElement('button'), i = document.createElement('span'); i.textContent = e.face; b.append(i, e.name); b.onclick = () => { pressedAt = performance.now(); toGame({ t: 'emote', k }); buzz([20]); $('emotes').hidden = true; }; return b; }));
+$('show').onclick = () => { $('emotes').hidden = !$('emotes').hidden; };
+$('outfit').onclick = () => { const i = GEAR.findIndex(g => g[0] === (info.gear ?? '')); toGame({ t: 'gear', k: GEAR[(i + 1) % GEAR.length][0] }); };
 $('game').onchange = () => { toGame({ t: 'game', id: $('game').value }); $('game').blur(); };
 $('skip').onclick = () => toGame({ t: 'skip' });
 $('look').onclick = () => toGame({ t: 'look' });
-$('go').onclick = () => toGame({ t: 'start' });
-const label = () => { $('feel').textContent = `Swing: ${FEEL[feel][0]}`; };
+$('go').onclick = () => toGame({ t: 'up', on: !info.up });
+function label() { detector.sensitivity = swingK; const word = k => k > 1.2 ? 'very sensitive' : k > 1.05 ? 'sensitive' : k < 0.8 ? 'needs big moves' : k < 0.95 ? 'calm' : 'normal'; $('swingK').value = swingK; $('tiltK').value = tiltK; $('swingOut').textContent = word(swingK); $('tiltOut').textContent = word(tiltK); $('buzzOn').checked = buzzes; }
 label();
 if (!room) fail('Scan the QR code on the big screen to join.');

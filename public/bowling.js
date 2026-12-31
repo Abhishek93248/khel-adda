@@ -1,5 +1,6 @@
 // Ten-pin bowling with real pin physics: every pin is a solid body that can topple, slide, spin and hit the others.
 import { Contest, clamp, G } from './solo.js';
+import { has, spend, give, pick } from './power.js';
 
 export const LANE = { length: 15, half: 0.53, ball: 0.109, gap: 0.305, wall: 0.82, deck: 1.05 };
 export const RACK = [0, 1, 2, 3].flatMap(r => Array.from({ length: r + 1 }, (_, i) => ({ x: (i - r / 2) * LANE.gap, z: -LANE.length - r * LANE.gap * 0.866 })));
@@ -79,7 +80,7 @@ export class Bowling extends Contest {
   }
   begin() {
     const n = this.players.length; if (this.turn >= n * this.frames) return this.finish();
-    this.frame = Math.floor(this.turn / n); this.bowler = this.players[this.turn % n]; this.bowler.frames.push([]); this.active = [this.bowler]; this.pins = new Pins(); this.twist = TWISTS[this.frame % TWISTS.length]; this.gold = this.twist.gold ? Math.floor(this.rng() * 10) : -1; this.gateX = -2; this.gateHit = -9; this.ready();
+    this.frame = Math.floor(this.turn / n); this.bowler = this.players[this.turn % n]; this.bowler.frames.push([]); this.active = [this.bowler]; this.pins = new Pins(); this.twist = TWISTS[this.frame % TWISTS.length]; this.gold = this.twist.gold ? Math.floor(this.rng() * 10) : -1; this.gateX = -2; this.gateHit = -9; this.orb = this.powers && this.rng() < 0.7 ? { what: pick(this.rng, ['super', 'double', 'magnet']), x: (this.rng() < 0.5 ? -1 : 1) * (0.12 + this.rng() * 0.24), y: 0.2, z: -LANE.length * (0.28 + this.rng() * 0.12), k: 0.3, t: this.t } : null; this.ready();
     if (this.turn % n === 0) this.emit('call', { text: `${this.frame === this.frames - 1 ? 'Last frame' : `Frame ${this.frame + 1}`}${this.twist.text ? `. ${this.twist.text}` : ''}` });
   }
   ready() {
@@ -134,6 +135,8 @@ export class Bowling extends Contest {
     const b = this.ball, k = this.body, p = this.bowler, s = this.throwing, n = Math.max(1, Math.ceil(dt / 0.0035)), h = dt / n;
     const steer = p.bot || b.gutter ? 0 : clamp(Math.abs(p.roll ?? 0) > Math.abs(p.px ?? 0) ? p.roll : p.px ?? 0, -1, 1) * 0.55 * Math.sqrt(this.kind.hook) * clamp((this.stateT - 0.25) * 2.5, 0, 1); // a nudge after the throw
     for (let i = 0; i < n; i++) {
+      if (this.orb && !b.gutter && Math.hypot(k.p[0] - this.orb.x, k.p[2] - this.orb.z) < LANE.ball + 0.13) { const w = this.orb.what; this.orb = null; give(this, p, w); if (w === 'super') { k.m = 16; k.v[2] *= 1.25; } }
+      if (has(this, p, 'magnet') && k.p[2] < -LANE.length * 0.4 && !b.gutter) { const up = this.pins.list.filter(q => !q.gone && !q.down); if (up.length) k.v[0] += (up.reduce((a, q) => a + q.p[0], 0) / up.length + (up.length > 8 ? 0.07 : 0) - k.p[0] - k.v[0] * 0.5) * 6 * h; }
       const z = k.p[2], before = z > -LANE.length + 0.3;
       if (this.twist.gate && !b.gutter && this.t - this.gateHit > 1.6 && Math.abs(z - GATE.z) < GATE.deep + LANE.ball && Math.abs(k.p[0] - this.gateX) < GATE.half + LANE.ball) { // the heavy ball and the bomb push it aside, the others bounce off
         const strong = this.kind.kg >= 10, side = Math.sign(k.p[0] - this.gateX) || 1; this.gateHit = this.t; k.v[0] += side * (strong ? 0.12 : 0.75); k.v[2] *= strong ? 0.92 : 0.72; this.emit('blocked', { id: p.id, strong }); }
@@ -155,7 +158,7 @@ export class Bowling extends Contest {
   }
   count() {
     const p = this.bowler, f = p.frames.at(-1), here = this.pins.list.filter(q => !q.gone); for (const q of here) if (q.up[1] < 0.9 || q.p[1] < 0.05) q.down = true;
-    const n = here.filter(q => q.down).length; this.met = false; this.slow = false; f.push(n); p.points = tenpin(p.frames, this.frames) + p.bonus;
+    const n = here.filter(q => q.down).length; this.met = false; this.slow = false; f.push(n); if (has(this, p, 'double')) p.bonus += n; p.fx = {}; p.points = tenpin(p.frames, this.frames) + p.bonus;
     const key = n === 10 && here.length === 10 ? 'strike' : n === here.length ? 'spare' : n === 0 ? 'none' : 'pins'; if (key === 'strike') this.stats.strikes[p.name] = (this.stats.strikes[p.name] ?? 0) + 1;
     const left = here.filter(q => !q.down).map(q => q.i), split = key === 'pins' && f.length === 1 && left.length > 1 && left.length < 4 && !left.includes(0) && Math.max(...left.map(i => RACK[i].x)) - Math.min(...left.map(i => RACK[i].x)) > 0.6;
     p.anim = { name: key === 'strike' || key === 'spare' ? 'cheer' : n < 3 ? 'sad' : 'clap', at: this.t, hold: true }; this.go('result'); this.emit('pins', { id: p.id, n, key: split ? 'split' : key });

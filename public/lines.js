@@ -99,6 +99,8 @@ export const TEACH = {
   steer: 'fon ko sTiyaring kii tarah, daaeM baaeM jhukaao.', nitro: 'skriin dabaao, aur gaaRii bhagaao!', shove: 'saaiD meM fon ghumaao, aur dhakkaa do.', throw: 'niiche kii taraf jhaTko, aur saamaan pheMko.',
   putt: 'dhiire ghumaao to paas, zor se ghumaao to duur.', gift: 'gifT mile, to skriin dabaao.', bowl: 'niiche se uupar ghumaao, aur baal chhoRo.', curve: 'baal chalte samay fon jhukaao, baal muRegii.', ballpick: 'skriin dabaao, aur baal badlo.',
   walk: 'fon jhukaao, usii taraf chaloge.', whack: 'fon ghumaao, aur takiyaa maaro!', dodge: 'Thiik samay pe skriin dabaao, aur bach niklo.', fly: 'jidhar fon, udhar patang.', yank: 'Dor milte hii, zor se jhaTkaa do!', dive: 'skriin dabaao, patang tezii se bhaagegii.',
+  ability: 'baar bhar jaae, to skriin dabaao, aur kamaal dikhaao!', trick: 'unglii skriin pe rakhke ghumaao, aur saamne vaale ko ulluu banaao!',
+  guard: 'skriin dabaake rakho, takiyaa Dhaal banegaa. phuul jaae, to zor se maaro!', dheel: 'niiche jhaTko, aur Dhiil do. Dor kaTegii nahiiM!', reel: 'dabaake rakho, patang uupar bhaagegii.',
   power: 'skriin dabaake rakho, taakat bharegii. phir chhoRo.', curl: 'fon Terhaa karo, to baal muRegii.', dive2: 'gol meM ho to, baal kii taraf fon ghumaao, aur kuud jaao.',
 };
 /** Every spoken clip: [file name, speaker, sounds]. */

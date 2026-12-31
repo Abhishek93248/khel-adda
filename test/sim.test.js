@@ -156,3 +156,12 @@ test('a player who swings down hard on time gets smashes, soon enough and with f
     assert.ok(worst < 0.06, `${sport}: the cue was ${worst} s off`);
   }
 });
+
+test('power-ups are fair: both sides get them, nobody runs dry, matches still end', () => {
+  const got = [0, 0], seen = new Set(); let low = 1;
+  for (let seed = 1; seed <= 4; seed++) { const m = new Match({ teams: bots(1, 1), rng: seeded(seed), powers: true }), side = id => m.player(id).team; play(m, e => { if (['powered', 'charged'].includes(e.type)) { got[side(e.id)]++; seen.add(e.type); } low = Math.min(low, ...m.players.map(p => p.stam)); }); assert.equal(m.state, 'over'); assert.ok(m.players.every(p => p.stam >= 0 && p.stam <= 1 && p.energy >= 0 && p.energy <= 1)); }
+  assert.ok(seen.has('powered') && seen.has('charged')); assert.ok(Math.min(...got) > 0.25 * Math.max(...got), `${got}`); assert.ok(low < 0.9, 'running costs stamina');
+});
+test('a short press sets off a charged ability, once', () => {
+  const m = new Match({ teams: [[{ id: 'a', name: 'A' }], bots(1, 1)[1]], rng: seeded(3), powers: true }), p = m.player('a'); p.energy = 1; p.ability = 'reach'; m.hold('a', true); m.update(1 / 30); m.hold('a', false); assert.equal(p.ability, null); assert.equal(p.energy, 0); assert.ok(p.fx.reach); m.hold('a', true); m.hold('a', false); assert.equal(p.ability, null);
+});

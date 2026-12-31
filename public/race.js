@@ -1,6 +1,7 @@
 // Auto race: rickshaws on a closed circuit with real bends, drifting, nitro, shoving and flying chappals.
 // Everyone is tracked by distance along the road (s) and distance to the right of its middle (d).
 import { Contest, clamp } from './solo.js';
+import { has, spend, give, pick } from './power.js';
 
 export const HALF = 5;
 const POINTS = [[0, 0], [0, -55], [6, -100], [42, -122], [84, -108], [92, -74], [64, -56], [58, -34], [84, -18], [118, -30], [146, -8], [138, 32], [98, 46], [56, 34], [30, 46], [8, 36]];
@@ -44,7 +45,7 @@ export class Rickshaw extends Contest {
     return { title: this.state === 'ready' ? 'Get ready' : p.item ? `${ITEMS[p.item][0]}!` : p.fare ? 'Drop your passenger' : 'Drive!', hint: p.item ? `${ITEMS[p.item][1]}.` : p.fare ? 'Drive through the glowing ring ahead for full nitro.' : 'Tilt to steer. Tap for nitro. Swing sideways to shove. Steer hard in bends to drift.', mode: 'free', spring: true };
   }
   get steers() { return true; } // leaning the phone steers, not where it points
-  aim(id, x, y, roll = 0) { const p = this.player(id); if (!p || p.bot || this.t < (p.busy ?? 0)) return; const v = Math.abs(roll) > Math.abs(x) ? roll : x, soft = Math.abs(v) < 0.08 ? 0 : v; p.wish = clamp(soft * 1.35, -1, 1); }
+  aim(id, x, y, roll = 0) { const p = this.player(id); if (!p || p.bot || this.t < (p.busy ?? 0)) return; const v = Math.abs(roll) > Math.abs(x) ? roll : x, soft = Math.abs(v) < 0.08 ? 0 : v; p.wish = clamp(soft * 1.35, -1, 1) * (has(this, p, 'confuse') ? -1 : 1); }
   tap(id) { const p = this.player(id); if (!p || this.state !== 'race' || p.time !== null || p.boost > 0 || p.nitro < 0.25) return; p.boost = 0.7 + p.nitro * 1.9; p.nitro = 0; this.emit('boost', { id }); }
   jump(id) { this.tap(id); }
   swing(id, s) {
@@ -63,7 +64,7 @@ export class Rickshaw extends Contest {
     else for (const q of this.players) if (q !== p && q.time === null && Math.abs(q.s - p.s) < 13 && this.hurt(q, p, 'bhopu')) { q.spin = 0.9; q.speed *= 0.62; q.side2 += (q.d >= p.d ? 1 : -1) * 9; this.score2(p); this.emit('bash', { id: p.id, to: q.id, how: 'bhopu' }); }
   }
   /** False when a lemon-and-chilli charm takes the hit instead. */
-  hurt(q) { if (q.shield <= 0) return true; q.shield = 0; this.emit('shielded', { id: q.id }); return false; }
+  hurt(q) { if (has(this, q, 'ghost') || spend(this, q, 'shield')) return false; if (q.shield <= 0) return true; q.shield = 0; this.emit('shielded', { id: q.id }); return false; }
   score2(p) { this.stats.hits[p.name] = (this.stats.hits[p.name] ?? 0) + 1; }
   /** Metres from player p forward to a point on the lap. */
   ahead(p, s) { const g = wrap(s - p.s); return g > ROAD.length / 2 ? g - ROAD.length : g; }
@@ -78,11 +79,11 @@ export class Rickshaw extends Contest {
       const w = place(p.s); if (p.bot || p.time !== null) this.pilot(p, dt, w); else p.steer += ((p.wish ?? 0) - p.steer) * Math.min(1, dt * 14);
       p.boost = Math.max(0, p.boost - dt); p.spin = Math.max(0, p.spin - dt); p.shield = Math.max(0, p.shield - dt);
       const tow = this.players.some(q => q !== p && q.s - p.s > 2.6 && q.s - p.s < 13 && Math.abs(q.d - p.d) < 1.2); p.draft = clamp(p.draft + (tow ? dt : -dt * 2.5), 0, 1); if (tow && p.speed > 10) p.nitro = Math.min(1, p.nitro + dt * 0.1); // tucked in behind somebody there is less wind
-      const back = clamp((lead - p.s - 5) / 110, 0, 0.2) * (p.bot ? 0.6 : 1), top = p.time !== null ? 9 : (p.spin > 0 ? 6 : 17 * (p.bot ? p.skill / this.level ** 0.22 : 1.02) * (1 + back) + p.draft * 2.2 + (p.boost > 0 ? 9 : 0));
+      const back = clamp((lead - p.s - 5) / 110, 0, 0.2) * (p.bot ? 0.6 : 1), top = p.time !== null ? 9 : (p.spin > 0 ? 6 : 17 * (p.bot ? p.skill / this.level ** 0.22 : 1.02) * (1 + back) + p.draft * 2.2 + (p.boost > 0 ? 9 : 0) + (has(this, p, 'speed') ? 4 : 0)) * (has(this, p, 'freeze') ? 0.3 : 1);
       const rough = Math.abs(p.d) > HALF - 0.9; p.speed += (top * (rough ? 0.68 : 1) - p.speed) * Math.min(1, dt * (p.boost > 0 ? 3.2 : p.speed > top ? 1.6 : 1.1));
       // In a bend the auto is thrown outwards; steering into the bend holds it, and steering hard makes it slide and earns nitro.
       const push = -w.bend * p.speed * p.speed * 0.42, into = Math.sign(w.bend) * p.steer, sliding = Math.abs(w.bend) > 0.018 && into > 0.55 && p.speed > 11 && p.y === 0;
-      p.slide += ((sliding ? Math.sign(w.bend) : 0) - p.slide) * Math.min(1, dt * 7); if (sliding) { p.nitro = Math.min(1, p.nitro + dt * 0.34); if (!p.slid) { p.slid = true; this.emit('drift', { id: p.id }); } } else p.slid = false;
+      p.slide += ((sliding ? Math.sign(w.bend) : 0) - p.slide) * Math.min(1, dt * 7); if (sliding) { p.nitro = Math.min(1, p.nitro + dt * 0.34); p.long = (p.long ?? 0) + dt; if (!p.slid) { p.slid = true; this.emit('drift', { id: p.id }); } } else { if (p.slid && p.long > 0.8 && p.boost <= 0) { p.boost = Math.min(1.1, 0.35 + p.long * 0.3); this.emit('turbo', { id: p.id }); } p.slid = false; p.long = 0; } // a long slide ends in a burst of speed
       const want = p.spin > 0 ? 0 : p.steer * 9 * clamp(p.speed / 9, 0, 1); p.side2 += (want + push - p.side2) * Math.min(1, dt * (p.spin > 0 ? 2.2 : 6)); p.d += p.side2 * dt;
       if (Math.abs(p.d) > HALF - 0.55) { const hard = Math.abs(p.side2) > 6 && !p.scraped; p.d = Math.sign(p.d) * (HALF - 0.55); p.side2 *= -0.25; p.speed *= 1 - dt * 0.9; if (hard) { p.scraped = this.t; p.speed *= 0.8; this.emit('crash', { id: p.id, what: 'wall' }); } } else if (p.scraped && this.t - p.scraped > 0.8) p.scraped = 0;
       p.y += p.vy * dt; if (p.y > 0) p.vy -= 13 * dt; else { if (p.vy < -2.5) this.emit('thump', { id: p.id }); p.y = 0; p.vy = 0; }
@@ -110,10 +111,10 @@ export class Rickshaw extends Contest {
       if (Math.abs(o.d - p.d) > ({ pothole: 0.8, chai: 1.3, box: 1.4, pad: 1.5, rider: 1.9, peel: 0.9 }[o.kind] ?? 1.15)) continue;
       if (o.kind === 'pad') { if (p.boost < 0.5 && p.y < 0.3) { p.boost = Math.max(p.boost, 1); this.emit('boost', { id: p.id }); } continue; }
       if (o.kind === 'chai') { o.off = this.t; p.nitro = Math.min(1, p.nitro + 0.4); this.emit('chai', { id: p.id }); continue; }
-      if (o.kind === 'box') { o.off = this.t; if (!p.item) { const first = p.place === 1, r = this.rng(); p.item = first ? (r < 0.5 ? 'kela' : r < 0.85 ? 'nimbu' : 'bhopu') : r < 0.5 ? 'chappal' : r < 0.72 ? 'bhopu' : r < 0.88 ? 'nimbu' : 'kela'; this.emit('item', { id: p.id, what: p.item }); } continue; }
+      if (o.kind === 'box') { o.off = this.t; if (this.powers && this.rng() < 0.38) give(this, p, pick(this.rng, p.place === 1 ? ['shield', 'ghost', 'speed'] : ['speed', 'shield', 'ghost', 'freeze', 'confuse'])); else if (!p.item) { const first = p.place === 1, r = this.rng(); p.item = first ? (r < 0.5 ? 'kela' : r < 0.85 ? 'nimbu' : 'bhopu') : r < 0.5 ? 'chappal' : r < 0.72 ? 'bhopu' : r < 0.88 ? 'nimbu' : 'kela'; this.emit('item', { id: p.id, what: p.item }); } continue; }
       if (o.kind === 'rider') { if (!p.fare) { o.off = this.t; p.fare = { to: p.s + this.ahead(p, o.to), d: o.td }; this.emit('fare', { id: p.id }); } continue; }
       if (o.kind === 'peel') { if (p.y > 0.35 || (o.from === p.id && this.t - (o.made ??= this.t) < 1.2)) continue; o.eaten = true; if (this.hurt(p)) { p.spin = 1; p.speed *= 0.5; this.emit('crash', { id: p.id, what: 'peel' }); } continue; }
-      if (p.y > 0.35) continue; // jumped over it
+      if (p.y > 0.35 || has(this, p, 'ghost')) continue; // jumped over it, or went right through
       if (p.boost > 0 && (o.kind === 'cone' || o.kind === 'pothole')) { if (o.kind === 'cone') o.off = this.t; continue; }
       o.off = this.t; if (!this.hurt(p)) continue; if (o.kind === 'cow') o.vd = (o.d >= p.d ? 1 : -1) * 5; p.speed *= o.kind === 'pothole' ? 0.68 : 0.42; p.spin = o.kind === 'pothole' ? 0.2 : 0.6; this.emit('crash', { id: p.id, what: o.kind });
     }

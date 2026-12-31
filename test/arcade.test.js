@@ -43,7 +43,7 @@ test('pillow fight: hits push further as damage grows, a dodge avoids them', () 
   assert.ok(hit({ hurt: 100 }).far > hit({}).far + 0.5); assert.equal(hit({}).whack, true); assert.equal(hit({ dodge: true }).whack, false);
 });
 test('kites: yanking only cuts a string that is crossed', () => {
-  const cut = crossed => { const m = make(Kites, 2, 1, 2); until(m, 'fly'); const [a, b] = m.players; a.safe = b.safe = 0; for (const [p, x] of crossed ? [[a, 7], [b, -7]] : [[a, -7], [b, 7]]) { p.wantX = x; p.wantY = 10; p.kite.x = x; p.kite.y = 10; } m.things = []; m.nextThing = 1e9; let n = 0; for (let i = 0; i < 5; i++) { m.swing('p0', { kind: 'over', power: 1 }); n += run(m, 0.6).filter(e => e.type === 'kati').length; } return n; };
+  const cut = crossed => { const m = make(Kites, 2, 1, 2); until(m, 'fly'); const [a, b] = m.players; a.safe = b.safe = 0; for (const [p, x] of crossed ? [[a, 7], [b, -7]] : [[a, -7], [b, 7]]) { p.wantX = x; p.wantY = 10; p.kite.x = x; p.kite.y = 10; } m.things = []; m.nextThing = 1e9; let n = 0; for (let i = 0; i < 7; i++) { m.swing('p0', { kind: 'under', power: 1 }); n += run(m, 0.6).filter(e => e.type === 'kati').length; } return n; };
   assert.ok(cut(true) >= 1); assert.equal(cut(false), 0);
 });
 test('ten-pin scoring', () => {

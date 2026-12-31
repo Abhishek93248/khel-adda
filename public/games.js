@@ -9,14 +9,14 @@ import { Brawl } from '/brawl.js';
 import { Kites } from '/kite.js';
 
 const rally = (id, name, blurb, target) => ({ id, name, blurb, teams: true, rally: true, lengths: target.map(t => `${t} points`),
-  make: o => new Match({ ...o, sport: id, target: target[['short', 'normal', 'long'].indexOf(o.length)] }) });
+  make: o => new Match({ ...o, powers: o.powers !== false, sport: id, target: target[['short', 'normal', 'long'].indexOf(o.length)] }) });
 export const GAMES = [
   rally('badminton', 'Badminton', 'Jump smashes, drops, net shots', [5, 11, 21]),
   rally('table', 'Table tennis', 'Topspin, chops and big smashes', [5, 11, 21]),
   rally('tennis', 'Tennis', 'Big serves, slices and lobs', [5, 7, 11]),
   rally('volleyball', 'Beach volley', 'Pass it up, jump and spike', [5, 11, 15]),
-  { id: 'brawl', name: 'Takiya Fight', blurb: 'Pillow fight on a shrinking roof', lengths: ['2 rounds', '4 rounds', '7 rounds'], make: o => new Brawl(o) },
-  { id: 'kites', name: 'Patang Baazi', blurb: 'Cross strings, yank, kai po che', lengths: ['1 minute', '90 seconds', '2.5 minutes'], make: o => new Kites(o) },
+  { id: 'brawl', name: 'Takiya Fight', blurb: 'Pillow fight on a giant bed', lengths: ['2 rounds', '4 rounds', '7 rounds'], make: o => new Brawl(o) },
+  { id: 'kites', name: 'Patang Baazi', blurb: 'Cut every string, last kite wins', lengths: ['2 kites each', '3 kites each', '5 kites each'], make: o => new Kites(o) },
   { id: 'rickshaw', name: 'Auto race', blurb: 'Drift, nitro, shove, chappal', lengths: ['1 lap', '2 laps', '4 laps'], make: o => new Rickshaw(o) },
   { id: 'golf', name: 'Gully golf', blurb: 'Silly holes, all at once', lengths: ['2 holes', '4 holes', '6 holes'], make: o => new Golf(o) },
   { id: 'archery', name: 'Archery', blurb: 'Zoom in, read the wind, shoot', lengths: ['3 targets', '5 targets', '8 targets'], make: o => new Archery(o) },

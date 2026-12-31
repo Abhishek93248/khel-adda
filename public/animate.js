@@ -90,6 +90,14 @@ export const STROKES = {
   loose: [key(-1, { h: [0.15, 1.46, 0.66], l: [-0.3, 1.5, -0.16], s: [0, 0.97, 0.2], n: [0, 0, 1], tw: -1.05, ln: -0.03, cr: 0.03, rf: [0.12, 0, 0.24], lf: [-0.12, 0, -0.24] })],
   // Pillows are swung with both hands.
   whackflat: [key(-0.14, { h: [0.5, 1.25, -0.1], l: [0.32, 1.3, 0.06], s: [0.6, 0.35, -0.7], tw: 1, ln: 0.1, cr: 0.12, rf: [0.24, 0, -0.2], lf: [-0.2, 0, 0.22] }), key(0, { h: [0.2, 1.25, 0.52], l: [0.08, 1.22, 0.5], s: [0.45, 0.05, 0.9], tw: 0, ln: 0.26, cr: 0.12, rf: [0.22, 0, -0.2], lf: [-0.2, 0, 0.26] }), key(0.12, { h: [-0.3, 1.25, 0.34], l: [-0.36, 1.2, 0.26], s: [-0.9, 0.1, 0.1], tw: -0.95, ln: 0.26, cr: 0.12 }), key(0.42, {})],
+  whackback: [key(-0.14, { h: [-0.3, 1.25, 0.08], l: [-0.48, 1.25, -0.08], s: [-0.6, 0.35, -0.7], tw: -1, ln: 0.1, cr: 0.12, rf: [0.2, 0, 0.22], lf: [-0.24, 0, -0.2] }), key(0, { h: [-0.06, 1.25, 0.52], l: [-0.2, 1.22, 0.5], s: [-0.45, 0.05, 0.9], tw: 0, ln: 0.26, cr: 0.12, rf: [0.2, 0, 0.26], lf: [-0.22, 0, -0.2] }), key(0.12, { h: [0.38, 1.25, 0.32], l: [0.26, 1.2, 0.36], s: [0.9, 0.1, 0.1], tw: 0.95, ln: 0.26, cr: 0.12 }), key(0.42, {})],
+  whackspin: [key(-0.2, { h: [0.5, 1.2, 0.02], l: [0.3, 1.2, 0.16], s: [0.98, 0.05, 0.1], tw: 0.7, ln: 0.12, cr: 0.2 }), key(0, { h: [0.42, 1.2, 0.42], l: [0.26, 1.2, 0.4], s: [0.9, 0.05, 0.4], tw: 0.2, ln: 0.16, cr: 0.18, rf: [0.3, 0, 0], lf: [-0.3, 0, 0] }), key(0.4, { h: [0.42, 1.24, 0.42], l: [0.26, 1.24, 0.4], s: [0.9, 0.1, 0.4], tw: 0, ln: 0.14, cr: 0.14 }), key(0.65, {})],
+  whackguard: [key(-1, { h: [0.17, 1.3, 0.42], l: [-0.13, 1.18, 0.44], s: [-0.45, 0.88, 0.14], n: [0, 0, 1], ln: 0.24, cr: 0.17, rf: [0.24, 0, -0.18], lf: [-0.2, 0, 0.2] })],
+  whackfull: [key(-1, { h: [0.4, 1.5, -0.24], l: [0.2, 1.5, -0.14], s: [0.35, 0.5, -0.8], tw: 0.8, ln: -0.1, cr: 0.16, rf: [0.26, 0, -0.22], lf: [-0.22, 0, 0.24] })],
+  hang: [key(-1, { h: [0.26, 1.78, 0.28], l: [-0.26, 1.78, 0.28], s: [0.2, 0.2, 0.9], ln: 0.1, cr: -0.03, rf: [0.12, 0.02, -0.14], lf: [-0.12, 0.12, -0.02] })],
+  climb: [key(-0.1, { h: [0.24, 0.6, 0.5], l: [-0.24, 0.6, 0.5], ln: 1.0, cr: 0.4, rf: [0.2, 0.2, 0.3], lf: [-0.16, 0, -0.4] }), key(0.25, { ln: 0.5, cr: 0.2, rf: [0.2, 0, 0.2], lf: [-0.2, 0, -0.2] }), key(0.5, {})],
+  lunge: [key(-0.1, { h: [0.6, 0.62, 0.42], l: [-0.42, 0.7, -0.2], s: [0.7, -0.1, 0.7], ln: 0.62, cr: 0.36, rf: [0.5, 0, 0.55], lf: [-0.34, 0, -0.62] }), key(0.15, { h: [0.66, 0.5, 0.5], l: [-0.46, 0.55, -0.1], s: [0.7, 0.3, 0.6], ln: 0.78, cr: 0.46, rf: [0.54, 0, 0.6], lf: [-0.36, 0.04, -0.7] }), key(0.7, { ln: 0.35, cr: 0.3, rf: [0.25, 0, 0.2], lf: [-0.25, 0, -0.2] }), key(1, {})],
+  lungeback: [key(-0.1, { h: [-0.5, 0.62, 0.45], l: [-0.5, 0.5, -0.1], s: [-0.8, -0.1, 0.6], tw: -0.5, ln: 0.62, cr: 0.36, rf: [0.34, 0, -0.62], lf: [-0.5, 0, 0.55] }), key(0.15, { h: [-0.56, 0.52, 0.52], l: [-0.5, 0.42, 0], s: [-0.8, 0.3, 0.5], tw: -0.5, ln: 0.78, cr: 0.46, rf: [0.36, 0.04, -0.7], lf: [-0.54, 0, 0.6] }), key(0.7, { ln: 0.35, cr: 0.3, rf: [0.25, 0, -0.2], lf: [-0.25, 0, 0.2] }), key(1, {})],
   whackover: [key(-0.2, { h: [0.1, 1.95, -0.06], l: [-0.06, 1.95, -0.04], s: [0, 0.35, -0.93], ln: -0.22, cr: -0.02 }), key(0, { h: [0.08, 1.42, 0.56], l: [-0.06, 1.4, 0.55], s: [0, 0.2, 0.98], ln: 0.42, cr: 0.14, rf: [0.2, 0, -0.24], lf: [-0.18, 0, 0.32] }), key(0.12, { h: [0.06, 0.86, 0.5], l: [-0.06, 0.86, 0.48], s: [0, -0.7, 0.7], ln: 0.66, cr: 0.24, rf: [0.2, 0, -0.24], lf: [-0.18, 0, 0.32] }), key(0.5, {})],
   whackunder: [key(-0.18, { h: [0.36, 0.72, -0.12], l: [0.22, 0.78, 0], s: [0.3, -0.6, -0.72], tw: 0.7, ln: 0.42, cr: 0.32 }), key(0, { h: [0.14, 1.12, 0.56], l: [0.02, 1.12, 0.54], s: [0, 0.45, 0.88], tw: 0, ln: 0.12, cr: 0.08 }), key(0.13, { h: [-0.1, 1.9, 0.26], l: [-0.18, 1.86, 0.22], s: [-0.1, 0.97, -0.2], tw: -0.5, ln: -0.16, cr: -0.06 }), key(0.46, {})],
   kick: [
@@ -123,6 +131,20 @@ export function strokeFor(shot, sport, across) {
   if (sport === 'tennis' && shot === 'smash') return 'overhead';
   return side;
 }
+/** Showing off. t: seconds since it began. Every one of them works standing still. */
+const SHOW = {
+  naagin: t => { const a = Math.sin(t * 5), b = Math.cos(t * 5); return { h: [0.05 + a * 0.16, 1.92 + b * 0.05, 0.2], l: [-0.05 + a * 0.16, 1.9 + b * 0.05, 0.2], ln: 0.08 + b * 0.12, sd: a * 0.3, tw: a * 0.4, cr: 0.14 + b * 0.09, rf: [0.17, 0, 0.05], lf: [-0.17, 0, -0.05] }; },
+  laugh: t => { const a = Math.abs(Math.sin(t * 11)); return { h: [0.12, 0.98, 0.24], l: [-0.12, 1.0, 0.24], ln: 0.42 + a * 0.12, cr: 0.12 + a * 0.05, rf: [0.17, 0, 0], lf: [-0.17, 0, 0] }; },
+  come: t => { const a = Math.sin(t * 9); return { h: [0.26, 1.28 + a * 0.12, 0.5 - a * 0.1], l: [-0.32, 1.0, 0.02], ln: 0.06, tw: -0.2, cr: 0.05, rf: [0.2, 0, 0.14], lf: [-0.2, 0, -0.1] }; },
+  flex: t => { const a = Math.min(1, t * 4), b = Math.sin(t * 7) * 0.03; return { h: [0.45, 1.5 + 0.2 * a + b, 0.02], l: [-0.45, 1.5 + 0.2 * a + b, 0.02], ln: -0.08, sd: Math.sin(t * 2.6) * 0.16, tw: Math.sin(t * 2.6) * 0.35, cr: 0.08, rf: [0.26, 0, 0], lf: [-0.26, 0, 0] }; },
+  namaste: t => { const a = Math.sin(Math.min(1, t / 1.6) * Math.PI); return { h: [0.03, 1.3 - a * 0.14, 0.24], l: [-0.03, 1.3 - a * 0.14, 0.24], ln: 0.05 + a * 0.5, cr: 0.03, rf: [0.1, 0, 0], lf: [-0.1, 0, 0] }; },
+  shock: t => ({ h: [0.14, 1.6, 0.16], l: [-0.14, 1.6, 0.16], ln: -0.14 + Math.sin(t * 24) * 0.015, cr: 0.08, rf: [0.2, 0, -0.06], lf: [-0.2, 0, 0.1] }),
+  sleep: t => { const a = Math.min(1, t * 2.5); return { h: [0.06 + (1 - a) * 0.2, 1.1 + a * 0.46, 0.16], l: [-0.5, 1.2 + a * 0.55, -0.06], ln: -0.1, sd: 0.12, cr: 0.04, rf: [0.14, 0, 0], lf: [-0.14, 0, 0] }; },
+  kneel: t => { const b = Math.abs(Math.sin(t * 3)); return { h: [0.22, 0.42 + b * 0.24, 0.5], l: [-0.22, 0.42 + b * 0.24, 0.5], ln: 0.85 - b * 0.2, cr: 0.5, rf: [0.14, 0.02, -0.42], lf: [-0.14, 0.02, -0.42] }; },
+  facepalm: t => ({ h: [0.05, 1.6, 0.15], l: [-0.1, 1.08, 0.24], ln: 0.24, sd: Math.sin(t * 3.4) * 0.05, cr: 0.05, rf: [0.13, 0, 0], lf: [-0.13, 0, 0] }),
+  faint: t => { const w = Math.min(1, t / 0.9); return { h: [0.3 + w * 0.2, 1.5, -0.1], l: [-0.3 - w * 0.2, 1.5, -0.1], ln: -0.12, cr: 0.02, sd: w < 1 ? Math.sin(t * 9) * 0.1 : 0, rf: [0.16, 0, 0], lf: [-0.16, 0, 0], drop: Math.min(1, Math.max(0, t - 0.75) / 0.5) ** 2 }; },
+};
+const WINNERS = ['bhangra', 'naagin', 'flex'], LOSERS = ['sad', 'kneel', 'facepalm', 'faint'], CALM = new Set([null, undefined, 'cheer', 'sad', 'bhangra', 'clap', 'fly', 'address', 'keeper', 'archer', 'serve', 'tossing', 'fallen']);
 const FIELDS3 = ['h', 'l', 's', 'n'], FIELDS1 = ['tw', 'ln', 'sd', 'cr'];
 function sample(list, t, feet) {
   let i = 0; while (i < list.length - 1 && t > list[i + 1].t) i++;
@@ -140,7 +162,7 @@ export class Actor {
   constructor(p, { color, trim, sport, look, number, label, detail = 1 }) {
     const prop = { badminton: 'badminton', tennis: 'tennis', table: 'paddle' }[sport] ?? null;
     this.sport = sport; this.p = p; this.color = color; this.tip = 0;
-    this.human = new Human({ look: LOOKS[(look ?? 0) % LOOKS.length], color, trim, number, name: p.name, prop, detail, sleeveless: sport === 'volleyball' });
+    this.emote = null; this.human = new Human({ look: LOOKS[(look ?? 0) % LOOKS.length], color, trim, number, name: p.name, prop, detail });
     this.root = this.human.root;
     this.held = prop; this.props = {};
     this.phase = Math.random() * 6; this.stroke = null; this.at = -9; this.face = 0; this.first = true; this.roll = 0;
@@ -183,7 +205,7 @@ export class Actor {
 
     // Choose the stroke and how far through it we are
     let name = this.stroke, t = this.strokeT(now);
-    if (p.anim) { name = p.anim.name; if (name === 'archer' && p.drawn !== null) name = 'draw'; else if (name === 'archer' && sim.t - (p.loose ?? -9) < 0.6) name = 'loose'; t = sim.t - p.anim.at; if (!p.anim.hold && STROKES[name] && t < STROKES[name][0].t - 0.06) name = null; } // still running in
+    if (p.anim) { name = p.anim.name; if (name === 'archer' && p.drawn !== null) name = 'draw'; else if (name === 'archer' && sim.t - (p.loose ?? -9) < 0.6) name = 'loose'; t = (sim.t - p.anim.at) / (sim.c ? sim.level.pace : 1); if (!p.anim.hold && STROKES[name] && t < STROKES[name][0].t - 0.06) name = null; } // still running in
     else if (sim.plan?.id === p.id && t > 0.3) { // get the racket back while the ball is on its way
       const left = sim.secondsTo(sim.plan.at); const pl = sim.plan;
       if (left < 0.75) { name = this.sport === 'volleyball' ? (pl.attack ? 'overhead' : pl.y > 1.6 && !/spike|serve/.test(sim.lastShot) ? 'set' : 'dig') : this.sport === 'badminton' ? (/smash|kill/.test(sim.lastShot) ? 'defend' : pl.y > 1.75 ? 'overhead' : pl.y > 1.1 ? (pl.across < 0 ? 'backhand' : 'forehand') : 'under') : pl.across < 0 ? 'backhand' : 'forehand'; t = clamp(-left, -0.45, -0.18); }
@@ -196,6 +218,7 @@ export class Actor {
     const jumping = this.coach ? (this.coach.jump ? { t: t + 0.4, y: this.root.position.y } : null) : sim.c && p.jumpAt > 0 ? { t: (sim.t - p.jumpAt) / sim.level.pace, y: p.y } : null;
     let o;
     if (this.coach && name === 'run') { this.phase += dt * 15; const a = Math.sin(this.phase), up = f => Math.max(0, Math.cos(f)); o = { ...BASE, rf: [0.09, up(this.phase) * 0.32, a * 0.4 - 0.06], lf: [-0.09, up(this.phase + Math.PI) * 0.32, -a * 0.4 - 0.06], h: [0.24, 1.12 + 0.14 * Math.max(0, -a), 0.05 - a * 0.36], l: [-0.24, 1.12 + 0.14 * Math.max(0, a), 0.05 + a * 0.36], ln: 0.22, cr: 0.05, tw: a * 0.22 }; }
+    else if (p.tumble || (p.out && name === 'fallen')) { const f = now * 17 + p.index, a = Math.sin(f), b = Math.cos(f * 0.9); o = { ...BASE, h: [0.52 + a * 0.12, 1.45 + b * 0.35, 0.12 + a * 0.2], l: [-0.52 + b * 0.1, 1.4 - a * 0.35, 0.1 - b * 0.2], rf: [0.28, 0.12 + Math.max(0, a) * 0.3, 0.2 + b * 0.3], lf: [-0.28, 0.12 + Math.max(0, -a) * 0.3, -0.2 - b * 0.3], ln: a * 0.2, cr: 0.05 }; } // arms and legs everywhere
     else if (name === 'fallen') o = { ...BASE, h: [0.35, 0.75, -0.25], l: [-0.35, 0.75, -0.25], rf: [0.2, 0.1, 0.62], lf: [-0.2, 0.05, 0.6], ln: -0.35, cr: 0.62 };
     else if (name === 'fly') o = this.fly(p, sim, now, feet);
     else if (name === 'steer') o = this.drive(p, now, sim);
@@ -204,13 +227,23 @@ export class Actor {
     else if (name === 'cheer' || (sim.c && ((sim.state === 'point' && sim.pointTo === p.team && sim.stateT > 0.25) || (sim.state === 'over' && sim.winner === p.team)))) o = sim.state === 'over' ? this.bhangra(now, feet) : this.fist(now, feet);
     else if (name === 'dive') o = this.dive(p, t);
     else if (name === 'tossing') o = { ...BASE, rf: feet.R, lf: feet.L, h: [0.3, 1.0, 0.1], l: [-0.12, 1.15, 0.42], s: [0.2, 0.5, 0.8], ln: 0.06, cr: 0.04, plant: 0 };
-    else if (name && STROKES[name] && (t < 0.7 || name === 'address' || p.anim?.hold)) o = sample(STROKES[name], p.anim?.hold && t > 1 ? 1 : t, feet);
+    else if (name && STROKES[name] && (t < 0.7 || (t < 1 && name.startsWith('lunge')) || name === 'address' || p.anim?.hold)) o = sample(STROKES[name], p.anim?.hold && t > 1 ? 1 : t, feet);
     else { o = { ...BASE, rf: feet.R, lf: feet.L, plant: 0 }; if (this.live && now - this.live.at < 0.6) { const v = this.live.s; o.s = v; o.n = this.live.n; o.h = [0.26 + v[0] * 0.14, 1.06 + v[1] * 0.18, 0.36 + Math.min(0, v[2]) * 0.2]; } } // between shots the racket copies the phone
+    if (sim.guards && !this.coach && sim.guards(p)) o = { ...sample(STROKES[p.charge > 0.6 ? 'whackfull' : 'whackguard'], 0, feet), rf: speed > 0.4 ? feet.R : [0.24, 0, -0.18], lf: speed > 0.4 ? feet.L : [-0.2, 0, 0.2] };
     // Pumping arms while running with nothing else to do
-    if ((sprint || (solo && speed > 0.8)) && !this.coach && !['steer', 'roll', 'fallen', 'fly'].includes(name) && (!name || t > 0.7 || p.anim == null)) {
+    if ((sprint || (solo && speed > 0.8)) && !this.coach && !p.tumble && !p.hang && !sim.guards?.(p) && !['steer', 'roll', 'fallen', 'fly'].includes(name) && (!name || t > 0.7 || p.anim == null)) {
       const a = Math.sin(this.phase), amp = clamp(speed / 5, 0.3, 1); o = { ...o, h: [0.24, 1.12 + 0.12 * Math.max(0, -a) * amp, 0.05 - a * 0.34 * amp], l: [-0.24, 1.12 + 0.12 * Math.max(0, a) * amp, 0.05 + a * 0.34 * amp], tw: a * 0.22 * amp, ln: 0.12 + 0.1 * amp, cr: 0.05 };
     }
     if (jumping) this.leap(o, jumping.t, jumping.y);
+    // Showing off when there is time for it, and a different way of winning and losing for everybody
+    let show = null, since = 0; const lost = sim.c && ((sim.state === 'point' && sim.pointTo !== null && sim.pointTo !== undefined && sim.pointTo !== p.team && sim.stateT > 0.3) || (sim.state === 'over' && sim.winner !== p.team)), over = sim.state === 'over', begun = p.anim?.at ?? sim.t - sim.stateT;
+    if (this.coach || p.tumble || p.hang || p.vehicle || speed > 0.7 || p.y > 0.05) { /* busy */ }
+    else if (this.emote && now - this.emote.at < 2.6 && (CALM.has(name) || t > 0.7) && !(sim.c && sim.state === 'rally') && !sim.guards?.(p)) { show = this.emote.kind; since = now - this.emote.at; }
+    else if (over && name === 'bhangra') { show = WINNERS[p.index % 3]; since = sim.t - begun; }
+    else if (over && (name === 'sad' || lost)) { show = LOSERS[(p.index + (sim.c ? 1 : 0)) % 4]; this.lostAt ??= now; since = now - this.lostAt; }
+    else if (lost && sim.stateT < 2) { show = p.index % 2 ? 'facepalm' : 'sad'; since = sim.stateT; }
+    if (!over) this.lostAt = undefined;
+    if (show === 'sad') o = sample(STROKES.sad, Math.min(1, since), feet); else if (show === 'bhangra') o = this.bhangra(now, feet); else if (show) o = { ...BASE, plant: 0, ...SHOW[show](since, now) };
 
     // Smooth between movements; quick around contact so the hit snaps
     const quick = t > -0.16 && t < 0.2 ? 55 : 15, q = this.first ? 1 : ease(quick, dt), c = this.pos;
@@ -218,6 +251,15 @@ export class Actor {
     const fq = this.first ? 1 : ease(26, dt); c.rf = mix3(c.rf, o.rf, fq); c.lf = mix3(c.lf, o.lf, fq); this.first = false;
     const roll = o.roll ?? 0; this.roll += (roll - this.roll) * ease(14, dt); this.tip += ((o.tip ?? 0) - this.tip) * ease(10, dt); this.root.rotation.z = this.roll; this.root.rotation.x = this.tip; this.root.position.y += (o.lift ?? 0);
 
+    if (p.tumble) { // head over heels round the middle of the body
+      const k = clamp((sim.t - p.tumble.at) / p.tumble.len, 0, 1), a = p.tumble.way * -Math.PI * 2 * (1 - (1 - k) ** 1.6); this.root.rotation.x = a; const up = 0.95 * (1 - Math.cos(a)), off = -0.95 * Math.sin(a); this.root.position.y += up * 0.9; this.root.position.x += Math.sin(this.face) * off; this.root.position.z += Math.cos(this.face) * off;
+    }
+    if (o.drop) { this.root.rotation.x = o.drop * 1.5; this.root.position.y += Math.sin(o.drop * Math.PI) * 0.12 + o.drop * 0.12; }
+    if (p.out && p.y < -0.9) { const a = (0.9 - p.y) * 0.8; this.root.rotation.x = -a; }
+    const spin = name === 'whackspin' && !this.coach ? clamp((t + 0.16) / 0.44, 0, 1) : 0; if (spin > 0 && spin < 1) this.root.rotation.y = this.face - spin * Math.PI * 2;
+    if (this.held === 'pillow' && this.human.prop) { // the pillow gives: it folds on a hit and springs back, and swells when charged
+      const s = sim.t - (p.struck ?? -9), f = s >= 0 && s < 0.5 ? Math.exp(-s * 7) * Math.cos(s * 26) : 0, big = p.big > 0 ? 1.45 : 1, ch = 1 + (p.charge ?? 0) * 0.22 + ((p.charge ?? 0) > 0.6 ? Math.sin(now * 30) * 0.03 : 0); this.human.prop.scale.set(big * ch * (1 + f * 0.34), big * ch * (1 - f * 0.3), big * ch * (1 + f * 0.45));
+    }
     // Meet the ball: near contact, carry the racket head to where the ball really was.
     let hand = c.h, left = c.l; const s = c.s, reach = this.human.prop?.reach ?? 0.06, near = this.ball && !p.anim ? Math.exp(-((t / 0.07) ** 2)) : 0;
     if (near > 0.02) {

@@ -1,6 +1,7 @@
 // The look: softer light on every plain surface, painted skies, glowing lamps, and dust, smoke, sparks and splashes.
 import * as THREE from 'three';
 import { V, canvasTexture } from '/mesh.js';
+import { photos } from '/surface.js';
 
 /* Every Lambert surface gets a light outline against the sky and a faint shine from the sun. It is a few sums per pixel, no extra passes. */
 const L = THREE.ShaderLib.lambert;
@@ -15,15 +16,23 @@ if (!L.polished) {
   #include <opaque_fragment>`);
 }
 
+let cloudCut;
+/** The clouds of a sky photograph on their own: white where there was cloud, clear where there was blue. */
+function cloudLayer() {
+  if (cloudCut || !photos.day) return cloudCut; const c = document.createElement('canvas'), W = c.width = photos.day.width, H = c.height = photos.day.height / 2, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(photos.day, 0, 0); const d = x.getImageData(0, 0, W, H), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const y = Math.floor(i / 4 / W) / H, l = (a[i] + a[i + 1] + a[i + 2]) / 765, grey = 1 - (a[i + 2] - a[i]) / 110, k = Math.max(0, Math.min(1, (grey - 0.42) * 2.4)) * Math.max(0, Math.min(1, (l - 0.32) * 4)) * Math.min(1, (1.0 - y) * 14); const v = Math.min(255, 120 + l * 190); a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = k * 255; }
+  x.putImageData(d, 0, 0); return cloudCut = c;
+}
 /** A sky painted once: colour from the horizon up, clouds, and the glow of a sun or a moon. */
 export function skyTexture(e) {
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const t = canvasTexture(1536, 768, (c, W, H) => {
+  const clouds = cloudLayer(), t = canvasTexture(2048, 1024, (c, W, H) => {
     const g = c.createLinearGradient(0, 0, 0, H / 2); g.addColorStop(0, e.top); g.addColorStop(0.55, e.top); g.addColorStop(0.84, e.mid ?? e.top); g.addColorStop(0.985, e.sky); g.addColorStop(1, e.sky); c.fillStyle = g; c.fillRect(0, 0, W, H / 2 + 1); c.fillStyle = e.sky; c.fillRect(0, H / 2, W, H / 2);
     const blob = (x, y, r, k, color, a) => { for (const dx of [-W, 0, W]) { if (x + dx + r < 0 || x + dx - r > W) continue; c.save(); c.translate(x + dx, y); c.scale(1, k); const q = c.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, color + a); q.addColorStop(0.5, color + (a === 'ff' ? 'cc' : '55')); q.addColorStop(1, color + '00'); c.fillStyle = q; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); } };
     if (e.stars) for (let i = 0; i < 420; i++) { c.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.7})`; c.fillRect(rnd() * W, rnd() * H * 0.44, 1 + rnd(), 1 + rnd()); }
     if (e.glow) { const [x, y, z] = e.glow, l = Math.hypot(x, y, z), gx = (Math.atan2(z, x) / (2 * Math.PI) + 0.5) * W, gy = (0.5 - Math.asin(y / l) / Math.PI) * H; blob(gx, gy, 330, 0.75, e.sunTint ?? '#ffe2a8', '99'); blob(gx, gy, 90, 1, '#fff3d0', 'dd'); if (e.disc !== false) blob(gx, gy, 26, 1, '#ffffff', 'ff'); }
-    for (let i = 0; i < (e.clouds ?? 16); i++) { const x = rnd() * W, y = H * (0.27 + rnd() * 0.2), s = (24 + rnd() * 42) * (1.4 - y / H); for (let k = 0; k < 11; k++) { const u = (k / 10 - 0.5) * 2; blob(x + u * s * 2.3, y + s * 0.16 - (1 - u * u) * s * (0.2 + rnd() * 0.45), s * (0.45 + rnd() * 0.45), 0.72, e.cloud ?? '#ffffff', '88'); } }
+    if (clouds) { const l = document.createElement('canvas'); l.width = W; l.height = H / 2; const q = l.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(clouds, 0, 0, W, H / 2); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = e.stars ? 0.85 : 0.5; q.fillStyle = e.cloud ?? '#ffffff'; q.fillRect(0, 0, W, H / 2); c.globalAlpha = e.stars ? 0.5 : 0.95; c.drawImage(l, 0, 0); c.globalAlpha = 1; }
+    else for (let i = 0; i < (e.clouds ?? 16); i++) { const x = rnd() * W, y = H * (0.27 + rnd() * 0.2), s = (24 + rnd() * 42) * (1.4 - y / H); for (let k = 0; k < 11; k++) { const u = (k / 10 - 0.5) * 2; blob(x + u * s * 2.3, y + s * 0.16 - (1 - u * u) * s * (0.2 + rnd() * 0.45), s * (0.45 + rnd() * 0.45), 0.72, e.cloud ?? '#ffffff', '88'); } }
   });
   t.mapping = THREE.EquirectangularReflectionMapping; return t;
 }
@@ -53,7 +62,7 @@ export class Puffs {
   }
   /** n dots at a place. o: colour, size, grow, life, speed, up, weight (pulls down), alpha, v (shared speed). */
   add(n, x, y, z, { color = '#d9c9a8', size = 0.25, grow = 1.6, life = 0.6, speed = 1, up = 0.6, weight = 0, alpha = 0.5, v = null, wide = 0.1 } = {}) {
-    this.c.set(color); for (let i = 0; i < n; i++) { const k = this.next++ % SMOKE, b = this.list[k], a = Math.random() * 6.283, s = speed * (0.4 + Math.random() * 0.7); b.v.set(Math.cos(a) * s + (v?.[0] ?? 0), up * (0.5 + Math.random()) + (v?.[1] ?? 0), Math.sin(a) * s + (v?.[2] ?? 0)); Object.assign(b, { life, all: life, size: size * (0.7 + Math.random() * 0.6), grow, weight, alpha });
+    n = Math.max(1, Math.round(n * (this.share ?? 1))); this.c.set(color); for (let i = 0; i < n; i++) { const k = this.next++ % SMOKE, b = this.list[k], a = Math.random() * 6.283, s = speed * (0.4 + Math.random() * 0.7); b.v.set(Math.cos(a) * s + (v?.[0] ?? 0), up * (0.5 + Math.random()) + (v?.[1] ?? 0), Math.sin(a) * s + (v?.[2] ?? 0)); Object.assign(b, { life, all: life, size: size * (0.7 + Math.random() * 0.6), grow, weight, alpha });
       this.pos.set([x + (Math.random() - 0.5) * wide, y + Math.random() * wide * 0.5, z + (Math.random() - 0.5) * wide], k * 3); this.tint.set([this.c.r, this.c.g, this.c.b, alpha], k * 4); } this.live = Math.max(this.live, life);
   }
   update(dt) {
